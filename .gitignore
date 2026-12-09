@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+.DS_Store
+.streamlit/secrets.toml
+.env
+# raw dataset (participant-level data) is never committed
+data/raw/
+*.csv.gz

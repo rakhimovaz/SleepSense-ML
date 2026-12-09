@@ -1,0 +1,5 @@
+Model,TN,FP,FN,TP,Source
+Baseline,8683,0,1214,0,"Derived: majority-class predictor predicts class 0 for all 9897 test rows (test support 8683/1214, notebook cell 36)"
+Logistic Regression,4768,3915,514,700,"Printed in notebook cell 27 and cell 39"
+Random Forest,8680,3,1213,1,"Printed in notebook cell 11"
+XGBoost,5087,3596,562,652,"Derived from model_comparison.csv: TP=recall*1214, FP=TP/precision-TP; reproduces reported accuracy 0.57987"

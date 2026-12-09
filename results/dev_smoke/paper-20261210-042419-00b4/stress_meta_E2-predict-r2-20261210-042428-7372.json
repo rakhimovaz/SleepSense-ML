@@ -1,0 +1,54 @@
+{
+  "run_id": "E2-predict-r2-20261210-042428-7372",
+  "config": {
+    "base_url": "http://127.0.0.1:8799",
+    "endpoint": "/predict",
+    "levels": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "requests_per_level": 100,
+    "timeout_s": 2.0,
+    "slo_p95_ms": 250.0,
+    "slo_error_rate": 0.01,
+    "invalid_fraction": 0.0,
+    "stop_on_break": false,
+    "recovery_requests": 50,
+    "seed": 44,
+    "label": "E2-predict-r2"
+  },
+  "environment": {
+    "timestamp_utc": "2026-12-09T23:24:28+00:00",
+    "os": "Darwin 25.6.0 (macOS-26.6.2-arm64-arm-64bit-Mach-O)",
+    "machine": "arm64",
+    "cpu": "Apple M2",
+    "logical_cpus": 8,
+    "ram_gb": 8.0,
+    "python": "3.13.5",
+    "pkg_scikit-learn": "1.6.1",
+    "pkg_numpy": "2.4.6",
+    "pkg_pandas": "2.2.3",
+    "pkg_fastapi": "0.115.6",
+    "pkg_uvicorn": "0.32.1",
+    "pkg_streamlit": "1.40.2",
+    "pkg_requests": "2.32.3",
+    "pkg_psutil": "6.1.0",
+    "network": "loopback (127.0.0.1), client and server on the same machine"
+  },
+  "status": "finished",
+  "breaking_point": {
+    "concurrency": 64,
+    "reason": "P95 297.5 ms > 250 ms"
+  },
+  "recovery": {
+    "recovered": true,
+    "p95_ms": 5.445375018462073,
+    "errors": 0
+  },
+  "message": "Breaking point at concurrency 64 (P95 297.5 ms > 250 ms)."
+}

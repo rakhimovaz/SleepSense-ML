@@ -1,0 +1,11 @@
+run_id,endpoint,breaking_point_concurrency,reason,recovered
+E2-predict-r1-20261210-042515-43f4,/predict,64.0,P95 345.9 ms > 250 ms,True
+E3-health-r1-20261210-042528-619b,/health,,not reached in tested range,True
+E2-predict-r2-20261210-042530-4b41,/predict,64.0,P95 345.2 ms > 250 ms,True
+E3-health-r2-20261210-042543-5654,/health,,not reached in tested range,True
+E2-predict-r3-20261210-042545-d31c,/predict,64.0,P95 348.6 ms > 250 ms,True
+E3-health-r3-20261210-042558-24a1,/health,,not reached in tested range,True
+E2-predict-r4-20261210-042600-e2b5,/predict,64.0,P95 348.3 ms > 250 ms,True
+E3-health-r4-20261210-042613-c0a1,/health,,not reached in tested range,True
+E2-predict-r5-20261210-042615-5f63,/predict,64.0,P95 387.5 ms > 250 ms,True
+E3-health-r5-20261210-042627-1d2d,/health,,not reached in tested range,True

@@ -1,0 +1,3 @@
+run_id,timestamp,level,server_rss_mb,server_cpu_percent,client_rss_mb
+E3-health-r1-20261210-042427-bc91,1796858667.861152,,193.875,74.3,175.25
+E3-health-r1-20261210-042427-bc91,1796858668.3732219,1.0,188.96875,55.0,175.3125

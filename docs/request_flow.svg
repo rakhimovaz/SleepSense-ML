@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>SleepSense prediction request flow</title>
+  <defs>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4c3d99"/>
+    </marker>
+    <style>
+      .n{fill:#f3f0ff;stroke:#6d5bd0;stroke-width:1.5}
+      .e{fill:#fff1f2;stroke:#be123c;stroke-width:1.5}
+      .ok{fill:#ecfdf5;stroke:#047857;stroke-width:1.5}
+      .h{font-weight:bold;fill:#1e1b4b}
+      .s{fill:#64748b;font-size:11.5px}
+      .l{stroke:#4c3d99;stroke-width:1.6;fill:none;marker-end:url(#b)}
+    </style>
+  </defs>
+  <rect width="960" height="300" fill="#ffffff"/>
+  <rect x="10" y="40" width="120" height="64" rx="10" class="n"/>
+  <text x="70" y="66" text-anchor="middle" class="h">Input</text>
+  <text x="70" y="84" text-anchor="middle" class="s">form / JSON</text>
+  <rect x="160" y="40" width="150" height="64" rx="10" class="n"/>
+  <text x="235" y="66" text-anchor="middle" class="h">validate_input()</text>
+  <text x="235" y="84" text-anchor="middle" class="s">13 fields, ranges, codes</text>
+  <rect x="340" y="40" width="130" height="64" rx="10" class="n"/>
+  <text x="405" y="66" text-anchor="middle" class="h">to_frame()</text>
+  <text x="405" y="84" text-anchor="middle" class="s">order + dtypes</text>
+  <rect x="500" y="40" width="210" height="64" rx="10" class="n"/>
+  <text x="605" y="62" text-anchor="middle" class="h">pipeline.predict_proba()</text>
+  <text x="605" y="80" text-anchor="middle" class="s">impute → scale / one-hot</text>
+  <text x="605" y="95" text-anchor="middle" class="s">→ LogisticRegression (C=0.001)</text>
+  <rect x="740" y="40" width="200" height="64" rx="10" class="ok"/>
+  <text x="840" y="62" text-anchor="middle" class="h">class = 1[p &gt; 0.5]</text>
+  <text x="840" y="80" text-anchor="middle" class="s">score, log-odds, latency</text>
+  <text x="840" y="95" text-anchor="middle" class="s">+ explain() contributions</text>
+  <path d="M130 72 L160 72" class="l"/>
+  <path d="M310 72 L340 72" class="l"/>
+  <path d="M470 72 L500 72" class="l"/>
+  <path d="M710 72 L740 72" class="l"/>
+  <rect x="160" y="170" width="150" height="70" rx="10" class="e"/>
+  <text x="235" y="196" text-anchor="middle" class="h">ValidationError</text>
+  <text x="235" y="214" text-anchor="middle" class="s">UI: field messages</text>
+  <text x="235" y="230" text-anchor="middle" class="s">API: HTTP 422 + fields</text>
+  <path d="M235 104 L235 170" class="l"/>
+  <text x="242" y="142" class="s">invalid</text>
+  <rect x="500" y="170" width="210" height="70" rx="10" class="e"/>
+  <text x="605" y="196" text-anchor="middle" class="h">ModelLoadError / exception</text>
+  <text x="605" y="214" text-anchor="middle" class="s">HTTP 503 / 500, logged</text>
+  <text x="605" y="230" text-anchor="middle" class="s">UI shows message, no crash</text>
+  <path d="M605 104 L605 170" class="l"/>
+  <rect x="740" y="170" width="200" height="70" rx="10" class="ok"/>
+  <text x="840" y="196" text-anchor="middle" class="h">Response</text>
+  <text x="840" y="214" text-anchor="middle" class="s">UI result card / HTTP 200 JSON</text>
+  <text x="840" y="230" text-anchor="middle" class="s">+ research-only disclaimer</text>
+  <path d="M840 104 L840 170" class="l"/>
+  <text x="10" y="24" class="s">Same code path for the Streamlit UI (in-process) and the FastAPI service (HTTP). Complexity per request: O(d), d = 23 transformed features.</text>
+  <text x="10" y="280" class="s">Load generator measures send→response latency for every request; outcomes: ok / rejected_as_expected (injected fault) / error (timeout, 5xx, unexpected status).</text>
+</svg>

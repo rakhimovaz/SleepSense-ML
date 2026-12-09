@@ -1,0 +1,22 @@
+Item,Value,Source
+Total records,49483,notebook cell 0
+Columns in source file,61,notebook cell 0
+Model features,13,model_metadata.json
+Age range (years),41-74,notebook cell 1
+Duplicate rows,0,notebook cell 1
+Class 0 (2015NRS code 1 - NRS absent),43414,notebook cell 3
+Class 1 (2015NRS code 2 - NRS present),6069,notebook cell 3
+Class 1 share (%),12.26,notebook cell 2
+Training samples,39586,notebook cell 4 / model_metadata.json
+Testing samples,9897,notebook cell 4 / model_metadata.json
+Training class 0,34731,notebook cell 36
+Training class 1,4855,notebook cell 36
+Testing class 0,8683,notebook cell 36
+Testing class 1,1214,notebook cell 36
+Split,80/20 stratified random_state=42,notebook cell 4
+Missing FPG in training set after numeric coercion,3277,notebook cell 5
+Missing HbA1c in training set after numeric coercion,88,notebook cell 5
+Cross-validation,StratifiedKFold k=5 shuffle random_state=42,notebook cell 23
+Selected hyperparameter,C=0.001 (grid 0.001-100 by CV ROC-AUC),notebook cell 24
+LR sensitivity (test),0.5766,notebook cell 39
+LR specificity (test),0.5491,notebook cell 39

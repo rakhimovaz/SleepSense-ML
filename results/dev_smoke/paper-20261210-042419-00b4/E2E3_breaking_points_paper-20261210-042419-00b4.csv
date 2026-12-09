@@ -1,0 +1,5 @@
+run_id,endpoint,breaking_point_concurrency,reason,recovered
+E2-predict-r1-20261210-042424-d6fc,/predict,64.0,P95 326.9 ms > 250 ms,True
+E3-health-r1-20261210-042427-bc91,/health,,not reached in tested range,True
+E2-predict-r2-20261210-042428-7372,/predict,64.0,P95 297.5 ms > 250 ms,True
+E3-health-r2-20261210-042431-4560,/health,,not reached in tested range,True

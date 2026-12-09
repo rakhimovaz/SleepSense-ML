@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>SleepSense system architecture</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4c3d99"/>
+    </marker>
+    <style>
+      .box{fill:#ffffff;stroke:#6d5bd0;stroke-width:1.5;rx:10}
+      .core{fill:#f3f0ff;stroke:#6d5bd0;stroke-width:1.5}
+      .store{fill:#ecfeff;stroke:#0e7490;stroke-width:1.5}
+      .perf{fill:#fff7ed;stroke:#c2410c;stroke-width:1.5}
+      .h{font-weight:bold;font-size:14px;fill:#1e1b4b}
+      .t{fill:#334155}
+      .s{fill:#64748b;font-size:11.5px}
+      .ln{stroke:#4c3d99;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .dash{stroke-dasharray:5 4}
+    </style>
+  </defs>
+  <rect x="0" y="0" width="960" height="560" fill="#ffffff"/>
+  <rect x="12" y="12" width="936" height="536" rx="14" fill="none" stroke="#94a3b8" stroke-dasharray="6 5"/>
+  <text x="26" y="34" class="s">Deployment: single local machine (macOS / Linux / Windows), Python 3.13 virtual environment, loopback network 127.0.0.1</text>
+
+  <!-- Users -->
+  <rect x="30" y="60" width="150" height="70" rx="10" class="box"/>
+  <text x="105" y="90" text-anchor="middle" class="h">Web browser</text>
+  <text x="105" y="110" text-anchor="middle" class="s">user / professor</text>
+
+  <rect x="22" y="396" width="176" height="98" rx="10" class="perf"/>
+  <text x="105" y="430" text-anchor="middle" class="h">Load generator</text>
+  <text x="105" y="450" text-anchor="middle" class="s">perf.StressRunner</text>
+  <text x="105" y="466" text-anchor="middle" class="s">benchmarks/run_all.py</text>
+  <text x="105" y="482" text-anchor="middle" class="s">thread pool, 1–256 clients</text>
+
+  <!-- UI layer -->
+  <rect x="240" y="50" width="260" height="140" rx="10" class="box"/>
+  <text x="370" y="76" text-anchor="middle" class="h">Presentation layer: Streamlit (:8501)</text>
+  <text x="256" y="100" class="t">app/main.py: navigation, theme</text>
+  <text x="256" y="120" class="t">views/: assessment, research, xai,</text>
+  <text x="256" y="138" class="t">        performance, about, demo</text>
+  <text x="256" y="160" class="t">ui/: theme, Plotly template, API control</text>
+  <text x="256" y="178" class="s">in-process calls to the core package</text>
+
+  <!-- API layer -->
+  <rect x="240" y="380" width="260" height="120" rx="10" class="box"/>
+  <text x="370" y="406" text-anchor="middle" class="h">Service layer: FastAPI (:8765)</text>
+  <text x="256" y="430" class="t">POST /predict → JSON result / 422</text>
+  <text x="256" y="450" class="t">GET /health: liveness (baseline)</text>
+  <text x="256" y="470" class="t">GET /metrics: RSS, CPU, counters</text>
+  <text x="256" y="490" class="s">src/sleepsense/api.py</text>
+
+  <!-- Core -->
+  <rect x="560" y="50" width="370" height="300" rx="12" class="core"/>
+  <text x="745" y="76" text-anchor="middle" class="h">Core package: src/sleepsense</text>
+  <rect x="580" y="90" width="160" height="52" rx="8" class="box"/>
+  <text x="660" y="112" text-anchor="middle" class="h">validation.py</text>
+  <text x="660" y="130" text-anchor="middle" class="s">schema, ranges, codes</text>
+  <rect x="752" y="90" width="160" height="52" rx="8" class="box"/>
+  <text x="832" y="112" text-anchor="middle" class="h">inference.py</text>
+  <text x="832" y="130" text-anchor="middle" class="s">ModelService (singleton)</text>
+  <rect x="580" y="160" width="160" height="52" rx="8" class="box"/>
+  <text x="660" y="182" text-anchor="middle" class="h">schema.py</text>
+  <text x="660" y="200" text-anchor="middle" class="s">13 features, Dryad codes</text>
+  <rect x="752" y="160" width="160" height="52" rx="8" class="box"/>
+  <text x="832" y="182" text-anchor="middle" class="h">explain.py</text>
+  <text x="832" y="200" text-anchor="middle" class="s">exact log-odds split</text>
+  <rect x="580" y="230" width="160" height="52" rx="8" class="box"/>
+  <text x="660" y="252" text-anchor="middle" class="h">research_data.py</text>
+  <text x="660" y="270" text-anchor="middle" class="s">CSV loaders + checks</text>
+  <rect x="752" y="230" width="160" height="52" rx="8" class="box"/>
+  <text x="832" y="252" text-anchor="middle" class="h">perf.py</text>
+  <text x="832" y="270" text-anchor="middle" class="s">benchmark, stress, env</text>
+  <text x="745" y="306" text-anchor="middle" class="s">logging_setup.py → logs/sleepsense.log</text><text x="745" y="324" text-anchor="middle" class="s">config.py → paths, ports, SLO thresholds</text>
+
+  <!-- Stores -->
+  <rect x="560" y="390" width="180" height="110" rx="10" class="store"/>
+  <text x="650" y="416" text-anchor="middle" class="h">models/</text>
+  <text x="650" y="438" text-anchor="middle" class="t">sleepsense_model.joblib</text>
+  <text x="650" y="456" text-anchor="middle" class="t">model_metadata.json</text>
+  <text x="650" y="478" text-anchor="middle" class="s">read-only, SHA-256 logged</text>
+  <rect x="760" y="390" width="170" height="50" rx="10" class="store"/>
+  <text x="845" y="412" text-anchor="middle" class="h">data/research/*.csv</text>
+  <text x="845" y="430" text-anchor="middle" class="s">exported results (read-only)</text>
+  <rect x="760" y="450" width="170" height="50" rx="10" class="store"/>
+  <text x="845" y="472" text-anchor="middle" class="h">results/*.csv, *.json</text>
+  <text x="845" y="490" text-anchor="middle" class="s">raw telemetry (written)</text>
+
+  <!-- arrows -->
+  <path d="M180 95 L240 95" class="ln"/>
+  <text x="186" y="88" class="s">HTTP</text>
+  <path d="M500 120 L560 120" class="ln"/>
+  <path d="M198 445 L240 445" class="ln"/>
+  <text x="204" y="438" class="s">HTTP</text>
+  <path d="M500 420 L530 420 L530 300 L560 300" class="ln"/>
+  <path d="M370 190 L370 380" class="ln dash"/>
+  <text x="378" y="290" class="s">start/stop API, stress test</text>
+  <path d="M650 350 L650 390" class="ln dash"/>
+  <path d="M845 350 L845 390" class="ln dash"/>
+  <path d="M912 256 L940 256 L940 470 L930 470" class="ln dash"/>
+  <path d="M110 494 L110 515 L845 515 L845 500" class="ln dash"/>
+  <text x="300" y="530" class="s">per-request telemetry → results/stress_requests_*.csv</text>
+</svg>

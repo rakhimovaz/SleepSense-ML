@@ -1,0 +1,44 @@
+{
+    "project": "SleepSense",
+    "model": "Logistic Regression",
+    "features": [
+        "gender",
+        "2014Age",
+        "2014BMI",
+        "2014SBP",
+        "2014DBP",
+        "2014FPG",
+        "2014HbA1c",
+        "2014smoking",
+        "2014EX",
+        "2014PA",
+        "2014meals",
+        "2014DF",
+        "2014AI"
+    ],
+    "number_of_features": 13,
+    "training_samples": 39586,
+    "testing_samples": 9897,
+    "classes": [
+        0,
+        1
+    ],
+    "target": "2015NRS",
+    "best_parameters": {
+        "classifier__C": 0.001
+    },
+    "python_version": "3.13.18",
+    "sklearn_version": "1.6.1",
+    "numpy_version": "2.4.6",
+    "pandas_version": "2.2.3",
+    "joblib_version": "1.6.0",
+    "shap_version": "0.54.1",
+    "target_mapping_verified": false,
+    "research_only": true,
+    "limitations": [
+        "Limited predictive performance",
+        "Test set previously used for exploration",
+        "Clinical label meanings require verification",
+        "Not a medical diagnostic tool"
+    ]
+}

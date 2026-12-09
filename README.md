@@ -1,0 +1,103 @@
+# SleepSense: The Science of a Better Night
+
+**Machine Learning-Based Prediction of Non-Restorative Sleep in Middle-Aged and Older Adults Using Lifestyle and Health Data**
+
+Central Asian University · Scientific Research and Communication (4-SRC-10-804) · 2026
+Team: Zuhra Rahimova (ML) · Fotima Rahimova (paper & presentation) · Aziza Hamidova (application, integration, testing)
+
+> ⚠️ Research prototype. SleepSense does not diagnose, screen or treat any condition. Model scores are uncalibrated.
+
+## 1. Problem summary
+Non-restorative sleep (NRS) means waking up unrefreshed. Using 13 variables from the 2014 Japanese specified health check-up
+(age, gender, BMI, blood pressure, fasting glucose, HbA1c and six lifestyle habits), we predict self-reported NRS in 2015.
+The selected model is a regularised, class-balanced **logistic regression** (test ROC-AUC 0.583, 95% CI 0.568-0.600; majority baseline 0.500).
+This repository is the MVP: a web application that serves the trained model, explains its predictions, shows the
+research results, and contains an automated benchmark and stress-testing harness with raw telemetry.
+
+## 2. Architecture overview
+![architecture](docs/architecture.svg)
+
+| Layer | Code | Responsibility |
+|---|---|---|
+| Presentation | `app/main.py`, `app/views/*`, `app/ui/*` | Streamlit multipage UI, theme, charts, demo mode |
+| Service | `src/sleepsense/api.py` | FastAPI HTTP service: `/predict`, `/health`, `/metrics` |
+| Domain / core | `src/sleepsense/{schema,validation,inference,explain}.py` | Feature schema, validation, model loading, prediction, explanation |
+| Data access | `src/sleepsense/research_data.py` | Read-only loaders for exported research CSVs |
+| Performance | `src/sleepsense/perf.py`, `benchmarks/run_all.py` | Inference benchmark, stepped HTTP stress test, telemetry |
+| Artifacts | `models/`, `data/research/`, `results/` | Trained pipeline, research results, measured telemetry |
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · data schema: [docs/DATA_SCHEMA.md](docs/DATA_SCHEMA.md)
+
+## 3. Prerequisites
+- Python **3.13** (tested on 3.13.5). Earlier 3.11+ versions are likely to work but are untested.
+- ~600 MB free disk space for the virtual environment. No internet is needed at run time.
+- macOS, Linux or Windows.
+
+## 4. Installation (clean environment)
+```bash
+git clone <repository-url> sleepsense
+cd sleepsense
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt    # exact versions: pip install -r requirements-lock.txt
+```
+
+## 5. Run
+All commands are run from the repository root with the virtual environment active.
+
+```bash
+streamlit run app/main.py
+```
+Open http://localhost:8501. The Performance Lab has a **Start API** button that launches the HTTP service.
+To start the service on its own:
+```bash
+python -m uvicorn sleepsense.api:app --app-dir src --port 8765
+```
+```bash
+curl -X POST localhost:8765/predict -H "content-type: application/json" -d '{"gender":2,"2014Age":58,"2014BMI":22.4,"2014SBP":124,"2014DBP":78,"2014FPG":94,"2014HbA1c":5.5,"2014smoking":2,"2014EX":1,"2014PA":2,"2014meals":1,"2014DF":2,"2014AI":1}'
+```
+
+## 6. Tests
+```bash
+python -m pytest
+```
+88 tests: model loading and compatibility, prediction consistency against the raw pipeline, exactness of explanations,
+input validation and invalid inputs, API behaviour (200/422), research-file integrity, and a live stress-runner test
+(including fault injection, timeouts and an unreachable server).
+
+## 7. Benchmarks and stress tests (one command)
+```bash
+python -m benchmarks.run_all          # full evaluation, a few minutes
+python -m benchmarks.run_all --quick  # smoke run, about 1 minute
+```
+This writes `results/paper-<timestamp>/` with environment JSON, raw per-request CSVs, aggregated tables, PDF/SVG figures
+and `REPORT_*.md`. The experiments are E1 model benchmark, E2 `/predict` ramp to 256 concurrent clients × 5 repeats,
+E3 `/health` baseline ramp, E4 fault injection and E5 timeout sensitivity.
+
+## 8. Repository structure
+```
+README.md  AUTHORS.md  requirements.txt  requirements-lock.txt  pytest.ini
+app/          Streamlit UI (main.py, views/, ui/)
+src/sleepsense/  core package (schema, validation, inference, explain, research_data, perf, api, config)
+models/       trained pipeline (.joblib) + metadata (provided by the ML team, unchanged)
+data/research/  exported research results (CSV) + PROVENANCE.md
+benchmarks/   run_all.py: automated benchmark, stress and diagnostic harness
+tests/        pytest suite
+results/      raw telemetry, reports, figures (dev_smoke/ = harness development runs)
+docs/         architecture & request-flow diagrams, data schema, environment, demo guide, AI-use log, paper hand-off
+```
+
+## 9. Known limitations
+- Modest predictive performance (ROC-AUC ≈ 0.58). Precision is 15% at 58% recall. Not suitable for individual decisions.
+- Scores are uncalibrated (balanced class weights). The decision threshold is fixed at 0.5 by the trained model.
+- Population: Japanese check-up participants aged 41-74. The app rejects ages outside the training range.
+- Units of numeric inputs are not stated in the dataset codebook. Shown units are inferred.
+- The SHAP beeswarm cannot be redrawn because only mean |SHAP| was exported. Individual explanations use an exact linear decomposition.
+- Several research tables (confusion matrices, feature selection, scaling ablation, bootstrap CIs) were transcribed from notebook output (see `data/research/PROVENANCE.md`).
+- Single-machine deployment. Load generator and server share one CPU, and uvicorn uses a single worker.
+- No user accounts or database. Inputs are not stored.
+
+## 10. Data and ethics
+The participant-level dataset is **not** included. It is public on Dryad (Hidaka et al., 2020,
+https://doi.org/10.5061/dryad.31zcrjdjn). The app stores no personal data, and the demo profile is synthetic.
+AI assistance is declared in [docs/AI_ASSISTANCE_LOG.md](docs/AI_ASSISTANCE_LOG.md).
