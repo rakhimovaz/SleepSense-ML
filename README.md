@@ -29,7 +29,8 @@ research results, and contains an automated benchmark and stress-testing harness
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · data schema: [docs/DATA_SCHEMA.md](docs/DATA_SCHEMA.md)
 
 ## 3. Prerequisites
-- Python **3.13** (tested on 3.13.5). Earlier 3.11+ versions are likely to work but are untested.
+- Python **3.12 or 3.13** (developed on 3.13.5; the full test suite also passes on 3.12).
+  **Python 3.14+ is not supported:** `scikit-learn==1.6.1`, the version the model was trained with, has no wheels for it.
 - ~600 MB free disk space for the virtual environment. No internet is needed at run time.
 - macOS, Linux or Windows.
 
@@ -56,6 +57,16 @@ python -m uvicorn sleepsense.api:app --app-dir src --port 8765
 ```bash
 curl -X POST localhost:8765/predict -H "content-type: application/json" -d '{"gender":2,"2014Age":58,"2014BMI":22.4,"2014SBP":124,"2014DBP":78,"2014FPG":94,"2014HbA1c":5.5,"2014smoking":2,"2014EX":1,"2014PA":2,"2014meals":1,"2014DF":2,"2014AI":1}'
 ```
+
+### Deploying on Streamlit Community Cloud
+- Entrypoint: `app/main.py`, branch `main`. Dependencies are read from the root `requirements.txt`.
+- In **Advanced settings**, set **Python 3.12**. Community Cloud cannot read the Python version from the repository.
+- Do not deploy on Python 3.14 or newer. `scikit-learn==1.6.1` has no wheels there, so the whole dependency
+  install fails and the app crashes with `ModuleNotFoundError: No module named 'plotly'` (the first missing import).
+- Do not upgrade `scikit-learn` to make a newer Python work. The model in `models/` was saved with 1.6.1 and must
+  be loaded with the same version.
+- The Python version cannot be changed in place: delete the app and redeploy it with the same subdomain, then
+  choose Python 3.12 in Advanced settings and re-enter any secrets.
 
 ## 6. Tests
 ```bash
