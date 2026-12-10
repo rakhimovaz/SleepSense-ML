@@ -41,11 +41,13 @@ def render() -> None:
             later? SleepSense tests an interpretable machine-learning model on Japanese check-up data and shows,
             openly, what it can and cannot do.</p></div>""")
         with st.container(key="ss_hero_actions"):
+            # Page links switch pages in the browser in one step (a button would need a rerun first).
             b1, b2 = st.columns(2)
-            if b1.button("Start Assessment", type="primary", use_container_width=True, icon=":material/arrow_forward:"):
-                nav.go("assessment")
-            if b2.button("Explore Research", use_container_width=True, icon=":material/science:"):
-                nav.go("research")
+            for col, key, slug, label, icon in [(b1, "ss_cta_primary", "assessment", "Start Assessment", ":material/arrow_forward:"),
+                                                (b2, "ss_cta_secondary", "research", "Explore Research", ":material/science:")]:
+                with col, st.container(key=key):
+                    if slug in nav.PAGES:
+                        st.page_link(nav.PAGES[slug], label=label, icon=icon, use_container_width=True)
         if stats:
             theme.html(f'<div class="ss-stats">{stats}</div>')
         theme.html('<a class="ss-scroll" href="#how-sleepsense-works">SCROLL TO EXPLORE ↓</a>')

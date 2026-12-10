@@ -15,12 +15,12 @@ for p in (ROOT / "src", ROOT / "app"):
 import streamlit as st  # noqa: E402
 
 
-def _reload_changed_core() -> None:
-    """Reload src/sleepsense modules whose files changed since they were loaded.
+def _reload_changed_code() -> None:
+    """Reload project modules whose files changed since they were loaded.
 
-    Streamlit only hot-reloads modules next to this script (app/). After a git push, Streamlit Community Cloud
-    re-runs the app in the same process, so the core package in src/ would otherwise stay at the old version
-    until someone reboots the app. Modules are reloaded in dependency order, then app modules are re-imported.
+    Streamlit does not reliably hot-reload helper modules (src/sleepsense, app/ui, app/views). After a git push,
+    Streamlit Community Cloud re-runs the app in the same process, so old code (styles included) would otherwise stay
+    active until someone reboots the app. Core modules are reloaded in dependency order; app modules are re-imported.
     """
     import importlib
 
@@ -28,27 +28,34 @@ def _reload_changed_core() -> None:
 
     order = ["config", "logging_setup", "schema", "validation", "inference", "explain", "research_data", "perf", "api"]
     pkg_dir = Path(sleepsense.__file__).parent
-    stamp = {name: (pkg_dir / f"{name}.py").stat().st_mtime_ns for name in order if (pkg_dir / f"{name}.py").exists()}
-    if getattr(sleepsense, "_ss_loaded_stamp", None) == stamp:
+    core = {n: (pkg_dir / f"{n}.py").stat().st_mtime_ns for n in order if (pkg_dir / f"{n}.py").exists()}
+    app_files = {str(f.relative_to(ROOT)): f.stat().st_mtime_ns
+                 for d in ("ui", "views") for f in (ROOT / "app" / d).glob("*.py")}
+    stamp = {"core": core, "app": app_files}
+    old = getattr(sleepsense, "_ss_loaded_stamp", None)
+    if old == stamp:
         return
-    if hasattr(sleepsense, "_ss_loaded_stamp"):  # not the first run of this process: something changed
-        for name in order:
-            mod = sys.modules.get(f"sleepsense.{name}")
-            if mod is not None:
-                importlib.reload(mod)
+    if old is not None:  # not the first run of this process: something changed
+        if old.get("core") != core:
+            for name in order:
+                mod = sys.modules.get(f"sleepsense.{name}")
+                if mod is not None:
+                    importlib.reload(mod)
+            st.cache_resource.clear()
         for name in [m for m in sys.modules if m.split(".")[0] in ("ui", "views")]:
             del sys.modules[name]
-        st.cache_resource.clear()
     sleepsense._ss_loaded_stamp = stamp
 
 
-# The very first deployment of this guard meets modules loaded by older code; mark them stale once per process.
+# The first deployment of this guard meets modules loaded by older code; mark them stale once per process.
 import sleepsense as _ss  # noqa: E402
 
 if not hasattr(_ss, "_ss_loaded_stamp") and "sleepsense.config" in sys.modules and not hasattr(
         sys.modules["sleepsense.config"], "INPUT_SCHEMA_PATH"):
     _ss._ss_loaded_stamp = {}
-_reload_changed_core()
+elif isinstance(getattr(_ss, "_ss_loaded_stamp", None), dict) and "app" not in _ss._ss_loaded_stamp:
+    _ss._ss_loaded_stamp = {"core": _ss._ss_loaded_stamp, "app": {}}  # stamp written by the previous guard version
+_reload_changed_code()
 
 from sleepsense.logging_setup import setup_logging  # noqa: E402
 from ui import nav as ui_nav  # noqa: E402
@@ -93,7 +100,7 @@ with st.container(key="ss_topnav"):
 active = active.replace("-", "_")
 if active != "home":
     st.markdown(f"<style>.st-key-ss_nav_{active} [data-testid='stPageLink'] a {{ background: linear-gradient(100deg,"
-                f" rgba(167,139,250,.95), rgba(34,211,238,.85)); }} .st-key-ss_nav_{active} [data-testid='stPageLink'] "
+                f" rgba(167,139,250,.95), rgba(34,211,238,.85)) !important; }} .st-key-ss_nav_{active} [data-testid='stPageLink'] "
                 f"a p {{ color: #0a0e2c !important; font-weight: 700; }}</style>", unsafe_allow_html=True)
 
 with st.sidebar:
