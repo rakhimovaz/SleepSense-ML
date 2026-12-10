@@ -98,6 +98,16 @@ class ModelService:
             raise ModelLoadError("Model feature_names_in_ differ from metadata features")
         if [int(c) for c in p.classes_] != [0, 1]:
             raise ModelLoadError(f"Unexpected model classes: {p.classes_}")
+        meta_threshold = self.metadata.get("default_threshold", config.DECISION_THRESHOLD)
+        if float(meta_threshold) != config.DECISION_THRESHOLD:
+            raise ModelLoadError(f"Metadata default_threshold {meta_threshold} differs from the app threshold "
+                                 f"{config.DECISION_THRESHOLD}")
+        clf = p.named_steps["classifier"]
+        params = self.metadata.get("best_parameters", {})
+        if "classifier__C" in params and float(clf.C) != float(params["classifier__C"]):
+            raise ModelLoadError("Model C differs from metadata best_parameters")
+        if "classifier__class_weight" in params and clf.class_weight != params["classifier__class_weight"]:
+            raise ModelLoadError("Model class_weight differs from metadata best_parameters")
 
     # --------------------------------------------------------------- predicts
     def predict_frame(self, frame: pd.DataFrame) -> np.ndarray:
@@ -141,6 +151,10 @@ class ModelService:
             "target": self.metadata.get("target"),
             "sha256": self.sha256,
             "trained_with_sklearn": self.metadata.get("sklearn_version"),
+            "decision_threshold": config.DECISION_THRESHOLD,
+            "experimental_optimized_threshold_not_used": self.metadata.get("experimental_optimized_threshold"),
+            "target_mapping": self.metadata.get("target_mapping"),
+            "target_mapping_verified_flag": self.metadata.get("target_mapping_verified"),
             "load_warnings": self.load_warnings,
         }
 

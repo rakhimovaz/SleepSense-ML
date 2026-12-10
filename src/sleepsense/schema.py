@@ -10,19 +10,28 @@ The codebook does NOT state units for the numeric variables. The units shown
 below are marked "inferred": they are the conventional units for Japanese
 specified health check-ups and agree with the medians stored in the fitted
 model (e.g. SBP 128, FPG 96, HbA1c 5.6). Plausibility bounds are engineering
-safety limits chosen by the SleepSense team, not values from the dataset,
-except Age, which is restricted to the observed training range (41-74).
+safety limits chosen by the SleepSense team, widened where needed so that every
+value observed in the training data (models/input_schema.json) is accepted.
+Age is restricted to the observed training range (41-74). Values outside the
+observed training range of other variables are accepted with an extrapolation
+warning.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
-from typing import Literal
+from functools import lru_cache
+from typing import Any, Literal
+
+from . import config
 
 DATA_SOURCE_URL = "https://doi.org/10.5061/dryad.31zcrjdjn"
 ARTICLE_DOI_URL = "https://doi.org/10.1136/bmjopen-2020-037613"
 
 TARGET_NAME = "2015NRS"
-# Verified mapping (notebook step 31, Dryad usage notes): code 1 -> absent, 2 -> present.
+# Mapping code 1 -> absent, 2 -> present (notebook step 31, consistent with the Dryad usage notes).
+# The exported model_metadata.json still records target_mapping_verified = false, so the UI
+# reports the mapping as "documented, flag not set" rather than as verified.
 CLASS_NAMES = {0: "Non-restorative sleep not predicted", 1: "Non-restorative sleep predicted"}
 CLASS_SHORT = {0: "NRS absent", 1: "NRS present"}
 
@@ -75,12 +84,12 @@ FEATURES: tuple[FeatureSpec, ...] = (
         "2014FPG", "Fasting plasma glucose", "Health", "numeric",
         "Fasting plasma glucose in 2014. Optional: the training data had missing values, "
         "which the model's pipeline fills with the training median.",
-        unit="mg/dL", unit_note=_UNIT_NOTE, min_value=40, max_value=500, step=1, required=False,
+        unit="mg/dL", unit_note=_UNIT_NOTE, min_value=28, max_value=500, step=1, required=False,
     ),
     FeatureSpec(
         "2014HbA1c", "HbA1c", "Health", "numeric",
         "Haemoglobin A1c in 2014. Optional: missing values are filled with the training median.",
-        unit="%", unit_note=_UNIT_NOTE, min_value=3, max_value=15, step=0.1, required=False,
+        unit="%", unit_note=_UNIT_NOTE, min_value=2.3, max_value=15, step=0.1, required=False,
     ),
     FeatureSpec(
         "2014smoking", "Smoking habit", "Lifestyle", "categorical",
@@ -152,3 +161,20 @@ def original_feature(transformed_name: str) -> str:
     """Map 'cat__2014EX_2' -> '2014EX' and 'num__2014Age' -> '2014Age'."""
     prefix, _, rest = transformed_name.partition("__")
     return rest if prefix == "num" else rest.rpartition("_")[0]
+
+
+@lru_cache(maxsize=1)
+def input_schema() -> dict[str, dict[str, Any]]:
+    """Training-data schema exported with the final model (notebook step 42.1)."""
+    return json.loads(config.INPUT_SCHEMA_PATH.read_text())
+
+
+def observed_range(name: str) -> tuple[float, float] | None:
+    """(min, max) of a numeric feature in the training data, or None if unavailable."""
+    try:
+        entry = input_schema().get(name, {})
+    except FileNotFoundError:
+        return None
+    if entry.get("type") != "numeric":
+        return None
+    return float(entry["observed_min"]), float(entry["observed_max"])

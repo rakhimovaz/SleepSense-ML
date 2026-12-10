@@ -1,0 +1,97 @@
+{
+    "gender": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2
+        ],
+        "default": 1
+    },
+    "2014Age": {
+        "type": "numeric",
+        "observed_min": 41.0,
+        "observed_max": 74.0,
+        "default": 67.0
+    },
+    "2014BMI": {
+        "type": "numeric",
+        "observed_min": 12.7,
+        "observed_max": 49.8,
+        "default": 23.2
+    },
+    "2014SBP": {
+        "type": "numeric",
+        "observed_min": 76.0,
+        "observed_max": 210.0,
+        "default": 128.0
+    },
+    "2014DBP": {
+        "type": "numeric",
+        "observed_min": 30.0,
+        "observed_max": 135.0,
+        "default": 76.0
+    },
+    "2014FPG": {
+        "type": "numeric",
+        "observed_min": 28.0,
+        "observed_max": 378.0,
+        "default": 96.0
+    },
+    "2014HbA1c": {
+        "type": "numeric",
+        "observed_min": 2.3,
+        "observed_max": 14.8,
+        "default": 5.6
+    },
+    "2014smoking": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2
+        ],
+        "default": 2
+    },
+    "2014EX": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2
+        ],
+        "default": 2
+    },
+    "2014PA": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2
+        ],
+        "default": 2
+    },
+    "2014meals": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2
+        ],
+        "default": 2
+    },
+    "2014DF": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2,
+            3
+        ],
+        "default": 1
+    },
+    "2014AI": {
+        "type": "categorical",
+        "allowed_values": [
+            1,
+            2,
+            3,
+            4
+        ],
+        "default": 1
+    }
+}

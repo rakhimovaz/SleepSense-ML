@@ -19,26 +19,38 @@
     "number_of_features": 13,
     "training_samples": 39586,
     "testing_samples": 9897,
+    "target": "2015NRS",
     "classes": [
         0,
         1
     ],
-    "target": "2015NRS",
-    "best_parameters": {
-        "classifier__C": 0.001
+    "target_mapping": {
+        "1": 0,
+        "2": 1
     },
+    "target_mapping_verified": false,
+    "best_parameters": {
+        "classifier__C": 0.001,
+        "classifier__class_weight": "balanced"
+    },
+    "default_threshold": 0.5,
+    "experimental_optimized_threshold": 0.49,
+    "random_state": 42,
     "python_version": "3.13.18",
     "sklearn_version": "1.6.1",
     "numpy_version": "2.4.6",
     "pandas_version": "2.2.3",
     "joblib_version": "1.6.0",
     "shap_version": "0.54.1",
-    "target_mapping_verified": false,
     "research_only": true,
     "limitations": [
         "Limited predictive performance",
+        "Imbalanced dataset",
+        "Single population dataset",
+        "No external validation",
         "Test set previously used for exploration",
-        "Clinical label meanings require verification",
+        "Predicted probabilities are not calibrated clinical risks",
+        "Clinical label meanings require source verification",
         "Not a medical diagnostic tool"
     ]
 }

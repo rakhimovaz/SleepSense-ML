@@ -17,7 +17,7 @@ from typing import Any, Mapping
 import numpy as np
 import pandas as pd
 
-from .schema import FEATURE_BY_NAME, FEATURE_ORDER, FeatureSpec
+from .schema import FEATURE_BY_NAME, FEATURE_ORDER, FeatureSpec, observed_range
 
 
 class ValidationError(ValueError):
@@ -108,6 +108,12 @@ def validate_input(payload: Mapping[str, Any]) -> ValidatedInput:
         for n in FEATURE_ORDER
         if values[n] is None
     ]
+    for n in FEATURE_ORDER:
+        rng, v = observed_range(n), values[n]
+        if rng is not None and v is not None and not (rng[0] <= v <= rng[1]):
+            spec = FEATURE_BY_NAME[n]
+            warnings.append(f"{spec.label} {v:g} {spec.unit} is outside the training data range "
+                            f"({rng[0]:g}-{rng[1]:g}); the model is extrapolating.")
     return ValidatedInput(frame=to_frame(values), values=values, warnings=warnings)
 
 

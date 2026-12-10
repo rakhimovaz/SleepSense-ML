@@ -1,7 +1,0 @@
-Metric,Bootstrap Mean,95% CI Lower,95% CI Upper
-ROC-AUC,0.5839,0.5681,0.5996
-Average Precision,0.1580,0.1456,0.1714
-Precision,0.1518,0.1414,0.1618
-Recall,0.5774,0.5494,0.6036
-F1-score,0.2404,0.2257,0.2540
-Specificity,0.5491,0.5389,0.5594

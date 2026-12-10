@@ -13,6 +13,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 MODEL_DIR = ROOT_DIR / "models"
 MODEL_PATH = MODEL_DIR / "sleepsense_model.joblib"
 METADATA_PATH = MODEL_DIR / "model_metadata.json"
+INPUT_SCHEMA_PATH = MODEL_DIR / "input_schema.json"
 
 RESEARCH_DIR = ROOT_DIR / "data" / "research"
 RESULTS_DIR = ROOT_DIR / "results"
@@ -23,7 +24,9 @@ API_HOST = os.environ.get("SLEEPSENSE_API_HOST", "127.0.0.1")
 API_PORT = int(os.environ.get("SLEEPSENSE_API_PORT", "8765"))
 API_BASE_URL = f"http://{API_HOST}:{API_PORT}"
 
-# Decision threshold used by LogisticRegression.predict (fixed by scikit-learn).
+# Decision threshold used by LogisticRegression.predict (fixed by scikit-learn). It must equal
+# "default_threshold" in models/model_metadata.json; ModelService refuses to start otherwise.
+# The notebook's "experimental_optimized_threshold" (0.49) is a research result only and is NOT used.
 DECISION_THRESHOLD = 0.5
 
 # Hard safety bounds for the load generator, so a demo can never run away.

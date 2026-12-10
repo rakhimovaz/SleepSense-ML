@@ -1,3 +1,0 @@
-Variant,Precision,Recall,F1,ROC-AUC,ROC-AUC Std,AP
-All features,0.1482,0.5724,0.2354,0.5745,0.0057,0.1574
-Top 50% transformed features,0.1478,0.5749,0.2351,0.5743,0.0057,0.1567
