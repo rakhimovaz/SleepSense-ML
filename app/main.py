@@ -14,6 +14,42 @@ for p in (ROOT / "src", ROOT / "app"):
 
 import streamlit as st  # noqa: E402
 
+
+def _reload_changed_core() -> None:
+    """Reload src/sleepsense modules whose files changed since they were loaded.
+
+    Streamlit only hot-reloads modules next to this script (app/). After a git push, Streamlit Community Cloud
+    re-runs the app in the same process, so the core package in src/ would otherwise stay at the old version
+    until someone reboots the app. Modules are reloaded in dependency order, then app modules are re-imported.
+    """
+    import importlib
+
+    import sleepsense
+
+    order = ["config", "logging_setup", "schema", "validation", "inference", "explain", "research_data", "perf", "api"]
+    pkg_dir = Path(sleepsense.__file__).parent
+    stamp = {name: (pkg_dir / f"{name}.py").stat().st_mtime_ns for name in order if (pkg_dir / f"{name}.py").exists()}
+    if getattr(sleepsense, "_ss_loaded_stamp", None) == stamp:
+        return
+    if hasattr(sleepsense, "_ss_loaded_stamp"):  # not the first run of this process: something changed
+        for name in order:
+            mod = sys.modules.get(f"sleepsense.{name}")
+            if mod is not None:
+                importlib.reload(mod)
+        for name in [m for m in sys.modules if m.split(".")[0] in ("ui", "views")]:
+            del sys.modules[name]
+        st.cache_resource.clear()
+    sleepsense._ss_loaded_stamp = stamp
+
+
+# The very first deployment of this guard meets modules loaded by older code; mark them stale once per process.
+import sleepsense as _ss  # noqa: E402
+
+if not hasattr(_ss, "_ss_loaded_stamp") and "sleepsense.config" in sys.modules and not hasattr(
+        sys.modules["sleepsense.config"], "INPUT_SCHEMA_PATH"):
+    _ss._ss_loaded_stamp = {}
+_reload_changed_core()
+
 from sleepsense.logging_setup import setup_logging  # noqa: E402
 from ui import nav as ui_nav  # noqa: E402
 from ui import theme  # noqa: E402
