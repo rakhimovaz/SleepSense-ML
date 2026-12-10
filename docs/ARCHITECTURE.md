@@ -38,7 +38,8 @@ Patterns used: **Singleton** (model service), **Facade** (`ModelService.predict`
 
 ## Algorithm 1: Validated prediction (`ModelService.predict`)
 ```
-Input : payload P (mapping of field → value), fitted pipeline Π, schema S (13 FeatureSpec)
+Input : payload P (mapping of field → value), fitted pipeline Π, schema S (13 FeatureSpec),
+        observed training ranges R (models/input_schema.json)
 Output: (ŷ, p̂, z, warnings) or ValidationError(field → message)
 1  E ← ∅
 2  for f in keys(P) \ S: E[f] ← "unknown field"
@@ -49,11 +50,16 @@ Output: (ŷ, p̂, z, warnings) or ValidationError(field → message)
 7      else: x[s] ← int(v); check x[s] ∈ s.choices
 8  if SBP ≤ DBP: E[SBP] ← "must exceed DBP"
 9  if E ≠ ∅: raise ValidationError(E)
-10 X ← one-row frame(x) with training column order and dtypes
-11 p̂ ← Π.predict_proba(X)[1]        ▷ impute → scale / one-hot → σ(wᵀφ(x)+b)
-12 ŷ ← 1[p̂ > 0.5];  z ← log(p̂/(1−p̂))
-13 return (ŷ, p̂, z, imputation warnings)
+10 W ← {"f not provided: median imputed" : x[f] = NaN}
+11 for each numeric f with R[f] = (lo, hi): if x[f] ∉ [lo, hi]: W ← W ∪ {"f outside training range: extrapolating"}
+12 X ← one-row frame(x) with training column order and dtypes
+13 p̂ ← Π.predict_proba(X)[1]        ▷ impute → scale / one-hot → σ(wᵀφ(x)+b)
+14 ŷ ← 1[p̂ > 0.5];  z ← log(p̂/(1−p̂))
+15 return (ŷ, p̂, z, W)
 ```
+Lines 1-11 are `validation.validate_input`; values that pass the plausibility bounds (line 6) but lie outside the
+observed training range (line 11) are accepted with a warning, not rejected. Covered by
+`tests/test_final_package.py::test_value_outside_training_range_warns_but_is_accepted`.
 Complexity: O(m + d) time and space per request (m = 13 inputs, d = 23 transformed features), i.e. constant.
 The model is 4,954 bytes. Benchmark throughput is dominated by fixed pandas/scikit-learn overhead, not arithmetic.
 

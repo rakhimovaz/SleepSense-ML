@@ -18,7 +18,7 @@
   </defs>
   <rect x="0" y="0" width="960" height="560" fill="#ffffff"/>
   <rect x="12" y="12" width="936" height="536" rx="14" fill="none" stroke="#94a3b8" stroke-dasharray="6 5"/>
-  <text x="26" y="34" class="s">Deployment: single local machine (macOS / Linux / Windows), Python 3.13 virtual environment, loopback network 127.0.0.1</text>
+  <text x="26" y="34" class="s">The same code (GitHub main) runs in two deployments: local machine (benchmarks for the paper) and Streamlit Community Cloud (public demo).</text>
 
   <!-- Users -->
   <rect x="30" y="60" width="150" height="70" rx="10" class="box"/>
@@ -31,13 +31,28 @@
   <text x="105" y="466" text-anchor="middle" class="s">benchmarks/run_all.py</text>
   <text x="105" y="482" text-anchor="middle" class="s">thread pool, 1–256 clients</text>
 
+  <!-- Deployments -->
+  <rect x="22" y="150" width="176" height="234" rx="10" class="store"/>
+  <text x="110" y="172" text-anchor="middle" class="h">Deployments</text>
+  <text x="34" y="196" class="t" font-weight="bold">Local (paper runs)</text>
+  <text x="34" y="214" class="s">macOS on Apple M2</text>
+  <text x="34" y="230" class="s">Python 3.13 venv</text>
+  <text x="34" y="246" class="s">loopback 127.0.0.1</text>
+  <text x="34" y="262" class="s">Streamlit :8501, API :8765</text>
+  <text x="34" y="290" class="t" font-weight="bold">Streamlit Cloud (demo)</text>
+  <text x="34" y="308" class="s">sleepsense.streamlit.app</text>
+  <text x="34" y="324" class="s">Python 3.12, shared container</text>
+  <text x="34" y="340" class="s">API started in-container</text>
+  <text x="34" y="356" class="s">on 127.0.0.1:8765</text>
+  <text x="34" y="370" class="s">(demo only, not benchmarked)</text>
+
   <!-- UI layer -->
   <rect x="240" y="50" width="260" height="140" rx="10" class="box"/>
   <text x="370" y="76" text-anchor="middle" class="h">Presentation layer: Streamlit (:8501)</text>
   <text x="256" y="100" class="t">app/main.py: navigation, theme</text>
   <text x="256" y="120" class="t">views/: assessment, research, xai,</text>
   <text x="256" y="138" class="t">        performance, about, demo</text>
-  <text x="256" y="160" class="t">ui/: theme, Plotly template, API control</text>
+  <text x="256" y="160" class="t">ui/: theme, visuals, Plotly, API control</text>
   <text x="256" y="178" class="s">in-process calls to the core package</text>
 
   <!-- API layer -->
@@ -74,9 +89,10 @@
   <!-- Stores -->
   <rect x="560" y="390" width="180" height="110" rx="10" class="store"/>
   <text x="650" y="416" text-anchor="middle" class="h">models/</text>
-  <text x="650" y="438" text-anchor="middle" class="t">sleepsense_model.joblib</text>
-  <text x="650" y="456" text-anchor="middle" class="t">model_metadata.json</text>
-  <text x="650" y="478" text-anchor="middle" class="s">read-only, SHA-256 logged</text>
+  <text x="650" y="434" text-anchor="middle" class="t">sleepsense_model.joblib</text>
+  <text x="650" y="451" text-anchor="middle" class="t">model_metadata.json</text>
+  <text x="650" y="468" text-anchor="middle" class="t">input_schema.json</text>
+  <text x="650" y="489" text-anchor="middle" class="s">read-only, SHA-256 logged</text>
   <rect x="760" y="390" width="170" height="50" rx="10" class="store"/>
   <text x="845" y="412" text-anchor="middle" class="h">data/research/*.csv</text>
   <text x="845" y="430" text-anchor="middle" class="s">exported results (read-only)</text>

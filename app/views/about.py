@@ -56,7 +56,6 @@ answers. We ask whether these data can flag who is likely to report NRS **one ye
 deployed transparently and reliably.
 
 #### Research questions
-*(Align the wording with the approved proposal before submission.)*
 - **RQ1 (prediction):** Using 13 health and lifestyle variables from 2014, how well can machine-learning models predict
   2015 NRS compared with a majority-class baseline? *Metrics: ROC-AUC, Average Precision, recall, precision, F1.*
 - **RQ2 (explanation):** Which variables does the selected model rely on most? *Metric: mean |SHAP|, coefficients.*

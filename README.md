@@ -94,16 +94,19 @@ and internal consistency of the exported metrics, confusion matrices, bootstrap 
 
 ## 7. Benchmarks and stress tests (one command)
 ```bash
-python -m benchmarks.run_all          # full evaluation, a few minutes
-python -m benchmarks.run_all --quick  # smoke run, about 1 minute
+python -m benchmarks.run_all          # full evaluation: about 1.5 min of measurements (paper run)
+python -m benchmarks.run_all --quick  # smoke run: under 1 min of measurements
 ```
+Timing measured on the team laptop (Apple M2). On the **first run after a fresh install**, starting the API server
+(the first import of the scientific libraries) took about 7 minutes before any measurement began; later runs start
+within seconds. Run the harness once before a live demo so the environment is warm.
 This writes `results/paper-<timestamp>/` with environment JSON, raw per-request CSVs, aggregated tables, PDF/SVG figures
 and `REPORT_*.md`. The experiments are E1 model benchmark, E2 `/predict` ramp to 256 concurrent clients × 5 repeats,
 E3 `/health` baseline ramp, E4 fault injection and E5 timeout sensitivity.
 
 ## 8. Repository structure
 ```
-README.md  AUTHORS.md  requirements.txt  requirements-lock.txt  pytest.ini
+README.md  AUTHORS.md  LICENSE  requirements.txt  requirements-lock.txt  pytest.ini
 app/          Streamlit UI (main.py, views/, ui/)
 src/sleepsense/  core package (schema, validation, inference, explain, research_data, perf, api, config)
 models/       trained pipeline (.joblib) + metadata (provided by the ML team, unchanged)
@@ -132,3 +135,5 @@ docs/         architecture & request-flow diagrams, data schema, environment, de
 The participant-level dataset is **not** included. It is public on Dryad (Hidaka et al., 2020,
 https://doi.org/10.5061/dryad.31zcrjdjn). The app stores no personal data, and the demo profile is synthetic.
 AI assistance is declared in [docs/AI_ASSISTANCE_LOG.md](docs/AI_ASSISTANCE_LOG.md).
+
+The code is released under the MIT License ([LICENSE](LICENSE)). The dataset keeps its own terms on Dryad.
