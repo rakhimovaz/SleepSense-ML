@@ -1,0 +1,514 @@
+% SleepSense -- final IEEE conference paper (IEEEtran, conference mode, two-column).
+% Build:  pdflatex main && bibtex main && pdflatex main && pdflatex main
+% Every number in this file comes from a file in the repository; the source of
+% each table is named in a comment next to it. Figures are built by
+% paper/scripts/make_figures.py from those files.
+%
+% AUTHOR NOTES: yellow boxes mark text the authors must write or confirm.
+% Set \shownotesfalse ONLY after every note has been resolved and removed.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{url}
+
+\graphicspath{{figures/}}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\emergencystretch=1.5em
+
+\newif\ifshownotes
+\shownotestrue
+\newcommand{\authornote}[1]{\ifshownotes\par\noindent
+  \fcolorbox{red!70!black}{yellow!20}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\footnotesize
+  \textbf{AUTHORS TO WRITE/CONFIRM:} #1}}\par\fi}
+
+\begin{document}
+
+\title{SleepSense: Machine Learning-Based Prediction of Non-Restorative Sleep in Middle-Aged and Older Adults Using Lifestyle and Health Data}
+
+\author{\IEEEauthorblockN{Zuhra Rahimova, Fotima Rahimova, and Aziza Hamidova}
+\IEEEauthorblockA{School of Engineering, BSc in Computer Science\\
+Central Asian University, Tashkent, Uzbekistan}}
+
+\maketitle
+
+\begin{abstract}
+Non-restorative sleep (NRS) is common in middle-aged and older adults, but it is not known how well routine checkup data predict it one year later. We used an archived dataset of 49,483 Fukushima residents with checkups in 2014 and 2015 and predicted the 2015 NRS outcome (12.26\% positive) from 13 baseline variables measured in 2014. On a stratified 80/20 split we compared a majority-class baseline, class-weighted Logistic Regression (LR), Random Forest, and XGBoost. We used 5-fold cross-validation and ran controlled experiments on class weighting, SMOTENC oversampling, feature selection, feature scaling, and the decision threshold. We explained the selected LR model with SHAP and tested ranking stability with bootstrap resampling. The model is served by a FastAPI service with a Streamlit dashboard and was evaluated with an automated load-testing harness. On the 9,897 held-out records, LR reached ROC-AUC 0.583 (95\% CI 0.568--0.600), average precision 0.157 against a prevalence of 0.123, and recall 0.577 at specificity 0.549. The majority baseline had 87.7\% accuracy but zero recall. Exercise habit, physical activity, and age ranked highest in the SHAP explanations, and the ranking was stable (mean Spearman $\rho = 0.9999$, 100 resamples). The local service held a 250\,ms P95 latency objective up to 32 concurrent clients and broke at 64 in 5 of 5 repeats. It returned no errors across 13,500 requests and recovered after every overload. Discrimination is modest, so the system is a research prototype and not a clinical tool.
+\end{abstract}
+
+\begin{IEEEkeywords}
+non-restorative sleep, supervised learning, class imbalance, data leakage, model explainability, SHAP, load testing
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+% =====================================================================
+Non-restorative sleep (NRS) is the subjective experience of waking unrefreshed. It represents one dimension of sleep quality and has been investigated in relation to physical and mental health in middle-aged adults~\cite{lin2024nrs,morimoto2026nrs}. SleepSense examines whether routinely collected baseline data can support out-of-sample prediction of a later self-reported sleep outcome, how modelling choices affect that prediction, and which inputs contribute to it.
+
+\subsection{Background of the Study and Related Work}
+Lin \textit{et al.} studied NRS in relation to later type~2 diabetes in a cohort of 3,665 male workers, and Morimoto \textit{et al.} studied its association with self-rated physical and mental health in a postal survey of 33,902 adults~\cite{lin2024nrs,morimoto2026nrs}. These studies motivate the research question by using NRS as an exposure. Other studies use NRS as an outcome. Wakasugi \textit{et al.} examined combined lifestyle factors, Hidaka \textit{et al.} studied exercise and activity across age and gender groups, and the Nagahama Study considered a broader range of clinical and lifestyle factors~\cite{wakasugi2014lifestyle,hidaka2019exercise,matsumoto2017nagahama}.
+
+The SleepSense dataset comes from Hidaka \textit{et al.}, who examined lifestyle patterns across two checkups and their association with poor subjective sleep quality in 2015~\cite{hidaka2020lifestyle,hidaka2020data}. That analysis included lifestyle changes across both years. SleepSense instead restricts the feature set to data available in 2014 and evaluates prediction on held-out records. The source article describes the outcome as subjective sleep quality, measured by a single question about getting enough sleep. The repository uses NRS variable names, and this paper uses NRS as shorthand for the archived outcome.
+
+In related machine-learning work, Huang and Huang used NHANES data, tree ensembles, and SHAP for a sleep-disorder outcome~\cite{huang2023insomnia}. That study informed our explanation workflow, while its target and population differ from SleepSense. Table~\ref{tab:related} summarizes the reviewed evidence. Leakage-safe evaluation~\cite{kaufman2012leakage}, reporting guidance for prediction models~\cite{collins2015tripod}, and the known weakness of accuracy and ROC curves on imbalanced data~\cite{saito2015pr} justify our use of a majority-class baseline and precision--recall metrics. The literature scan is limited in scope. It supports a focused benchmark for this dataset rather than a systematic review.
+
+\authornote{Critical synthesis (rubric 4.2): add 2--3 sentences that use the literature to justify the tech stack (scikit-learn pipelines, FastAPI, Streamlit) and the choice of a majority-class baseline against the alternatives you considered. Add any IEEE Xplore/Scopus sources from your Week~5 search and cite them here.}
+
+\begin{table*}[!t]
+\caption{Comparison of Related Studies and the SleepSense Design}
+\label{tab:related}
+\centering
+\footnotesize
+% Source: authors' manuscript, Table I (unchanged).
+\begin{tabular}{@{}L{0.13\textwidth}L{0.22\textwidth}L{0.25\textwidth}L{0.30\textwidth}@{}}
+\toprule
+\textbf{Study} & \textbf{Design and data} & \textbf{Contribution or limitation} & \textbf{SleepSense design choice}\\
+\midrule
+Lin \textit{et al.}~\cite{lin2024nrs} & 3,665 male workers, median follow-up 14.6 years & Uses NRS as an exposure for diabetes incidence & Predict the later sleep outcome in the selected cohort\\
+Morimoto \textit{et al.}~\cite{morimoto2026nrs} & Postal survey of 33,902 adults aged 40--64 & Relates NRS to self-rated health in cross-sectional data & Use an earlier baseline and evaluate individual predictions\\
+Wakasugi \textit{et al.}~\cite{wakasugi2014lifestyle} & Combined lifestyle score in 243,767 checkup participants & Supports lifestyle as a predictor domain & Retain individual baseline variables for interpretation\\
+Hidaka \textit{et al.}~\cite{hidaka2019exercise} & Activity and exercise study in 90,122 residents aged 40--74 & Reports associations by age and gender & Compare algorithms on a shared holdout and report by gender code\\
+Matsumoto \textit{et al.}~\cite{matsumoto2017nagahama} & Nagahama Study of 9,788 community residents & Identifies several clinical and lifestyle correlates & Evaluate available baseline predictors and acknowledge omitted variables\\
+Hidaka \textit{et al.}~\cite{hidaka2020lifestyle,hidaka2020data} & 49,483 Fukushima residents with 2014 and 2015 checkups & Examines lifestyle changes and 2015 subjective sleep quality & Restrict input to 2014 and reserve a test set for final evaluation\\
+Huang and Huang~\cite{huang2023insomnia} & NHANES, ensemble models and SHAP & Demonstrates explanation methods for a related sleep outcome & Compare linear, bagged, and boosted models on the archived NRS target\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Problem Statements}
+\textit{RP1: Predictive performance.} The selected dataset has association analyses, while the performance of supervised prediction from 2014 variables alone had not been established.
+
+\textit{RP2: Imbalance and model selection.} Only 12.26\% of records carry the minority outcome code. Overall accuracy can conceal poor detection of this class. The effects of preprocessing, class weighting, oversampling, feature selection, and model family require a controlled comparison. Baseline-only feature selection and fitting inside the training partition are essential to prevent leakage~\cite{kaufman2012leakage}.
+
+\textit{RP3: Interpretation.} Model scores alone give little insight into which inputs drive predictions. The intended audience includes sleep and public-health researchers, data scientists, and course evaluators.
+
+\subsection{Research Questions}
+\begin{enumerate}
+\item \textbf{RQ1.} How accurately can supervised learning models predict subsequent NRS from baseline lifestyle and health data?
+\item \textbf{RQ2.} How do preprocessing, feature selection, and algorithm choice affect classification of the imbalanced target?
+\item \textbf{RQ3.} Which baseline variables contribute most to model predictions according to explainability methods?
+\end{enumerate}
+
+\subsection{Research Objectives}
+\textit{General objective.} Develop and evaluate reproducible supervised models that predict the 2015 sleep outcome from 2014 baseline data, and interpret the inputs contributing to those predictions. The deployed MVP and its measured runtime behaviour form the system-level evaluation of this objective.
+
+\textit{Specific objectives.}
+\begin{enumerate}
+\item \textbf{RO1.} Train and evaluate models with precision, recall, F1, ROC-AUC, and PR-AUC, and quantify uncertainty against a majority-class baseline.
+\item \textbf{RO2.} Compare Logistic Regression, Random Forest, and XGBoost under a common split and evaluation protocol, and measure the effects of imbalance handling, preprocessing, and feature selection.
+\item \textbf{RO3.} Identify influential baseline variables using SHAP and feature-importance methods, and compare ranking stability across folds or seeds.
+\end{enumerate}
+
+\subsection{Contributions and Outline}
+This paper contributes: (i)~a leakage-aware benchmark of three model families against a majority-class baseline on the archived cohort, with cross-validation, bootstrap intervals, and a gender subgroup analysis; (ii)~controlled experiments on class weighting, SMOTENC, feature selection, scaling, and the decision threshold; (iii)~grouped SHAP explanations with a bootstrap stability check; and (iv)~a tested, deployed prototype with an automated harness that measures latency, throughput, memory, and error rate up to the service's breaking point. Section~II describes the method and system, Section~III reports measured results, Section~IV interprets them, and Section~V concludes.
+
+% =====================================================================
+\section{Methodology}
+% =====================================================================
+\subsection{Scope and MVP Boundaries}
+The study is a secondary analysis of the archived CSV with internal validation in the Fukushima sample. The MVP comprises the trained pipeline, a validated prediction service, and a research dashboard. Clinical use, causal inference, new data collection, external validation, deep learning, sensor inputs, mobile apps, user accounts, and persistent storage of user inputs are out of scope. Model scores are not calibrated~\cite{vancalster2019calibration} and are shown with a research-use notice.
+
+\subsection{Dataset, Outcome Coding, and Baseline Predictors}
+The dataset \code{BMJO\_dryad20200210.csv}~\cite{hidaka2020data} has 49,483 records and 61 columns (Table~\ref{tab:data}). The target is \code{2015NRS}. The Dryad documentation gives code~1 as \emph{absent} and code~2 as \emph{present}, and states that 2015 uses the same coding as 2014. We therefore map code~$1\!\rightarrow\!0$ and code~$2\!\rightarrow\!1$ (positive class). The 13 inputs are all measured in 2014: \code{gender}, age, BMI, systolic and diastolic blood pressure (SBP, DBP), fasting plasma glucose (FPG), HbA1c, and the coded habits \code{smoking}, \code{EX} (exercise), \code{PA} (physical activity), \code{meals}, \code{DF} (drinking frequency), and \code{AI} (alcohol intake). All 2015 measurements, identifiers, and change variables are excluded. \code{2014NRS} is constant and is excluded for zero variance.
+
+\begin{table}[!t]
+\caption{Dataset Audit and Split}
+\label{tab:data}
+\centering
+\footnotesize
+% Source: data/research/dataset_summary.csv (notebook cells 0-5, 36).
+\begin{tabular}{@{}L{0.30\columnwidth}L{0.62\columnwidth}@{}}
+\toprule
+\textbf{Item} & \textbf{Value}\\
+\midrule
+Size & 49,483 records, 61 columns; 0 duplicate rows\\
+Age (2014) & 41--74 years\\
+2015 outcome & code 1: 43,414 (87.74\%); code 2: 6,069 (12.26\%)\\
+Split & stratified 80/20, seed 42: 39,586 train (4,855 positive), 9,897 test (1,214 positive)\\
+Non-numeric values & FPG 3,277 and HbA1c 88 entries in the training split became missing after numeric coercion; median-imputed inside the pipeline\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Problem Formulation and Metrics}
+Let $\mathcal{D}=\{(\mathbf{x}_i,y_i)\}_{i=1}^{N}$ with $\mathbf{x}_i\in\mathcal{X}$ (13 inputs) and $y_i\in\{0,1\}$. A pipeline $\phi:\mathcal{X}\rightarrow\mathbb{R}^{23}$ imputes (median for numeric, mode for categorical), standardizes the six numeric inputs, and one-hot encodes the seven categorical inputs. The selected model is
+\begin{equation}
+\hat p(\mathbf{x}) = \sigma\!\left(\mathbf{w}^{\top}\phi(\mathbf{x}) + b\right),\qquad \hat y = \mathbf{1}[\hat p > \tau],\ \tau = 0.5,
+\end{equation}
+trained by class-weighted, $L_2$-regularized log-loss minimization
+\begin{equation}
+\min_{\mathbf{w},b}\ \tfrac12\lVert\mathbf{w}\rVert_2^2 + C\sum_{i=1}^{N}\omega_{y_i}\,\ell\big(y_i,\hat p(\mathbf{x}_i)\big),\quad \omega_c=\frac{N}{2N_c},
+\end{equation}
+where $\ell$ is the binary cross-entropy and $N_c$ is the class count. On the training split $\omega_1=4.08$ and $\omega_0=0.57$. With TP, FP, TN, and FN on the positive class, we report precision $P=\frac{TP}{TP+FP}$, recall (sensitivity) $R=\frac{TP}{TP+FN}$, specificity $S=\frac{TN}{TN+FP}$, $F_1=\frac{2PR}{P+R}$, and balanced accuracy $\frac{R+S}{2}$. ROC-AUC is the probability that a random positive scores above a random negative~\cite{fawcett2006roc}. Average precision $\mathrm{AP}=\sum_k (R_k-R_{k-1})P_k$ summarizes the precision--recall curve, and its no-skill value equals the prevalence~\cite{saito2015pr}. Uncertainty is given as a 95\% percentile bootstrap interval over 1,000 resamples of the test set~\cite{efron1979bootstrap}.
+
+For explanations, SHAP~\cite{lundberg2017shap} with a linear explainer gives one value $\varphi_{ij}$ per transformed column $j$ and row $i$, in log-odds. We group one-hot columns back to their original variable $f$, $\Phi_{if}=\sum_{j\in G(f)}\varphi_{ij}$, and rank variables by $I_f=\frac1n\sum_i|\Phi_{if}|$.
+
+For the service, the latency $L_i$ of request $i$ is the client-side wall-clock time from sending to receiving the full response, with timeouts included. For each concurrency level $c$ we report mean latency, $P_{95}$ (95th percentile, linear interpolation), throughput $X=n_{\mathrm{resp}}/T_{\mathrm{wall}}$, and error rate $E=n_{\mathrm{err}}/n$. Errors are timeouts, connection failures, 5xx, and unexpected status codes. HTTP~422 replies to deliberately malformed requests count as correct rejections. Memory is the resident set size (RSS) of the API process. The service-level objective (SLO) is $P_{95}\le 250$\,ms and $E\le1\%$, and the breaking point is
+\begin{equation}
+c^{*}=\min\{c : P_{95}(c)>250\,\mathrm{ms}\ \lor\ E(c)>0.01\}.
+\end{equation}
+
+\subsection{Model Development and Experimental Design}
+All models are scikit-learn~\cite{pedregosa2011sklearn} pipelines fitted on the training split only (Algorithm~\ref{alg:protocol}). The baseline is a most-frequent \code{DummyClassifier}. LR uses \code{class\_weight=balanced}, and its regularization strength was tuned by grid search over $C\in\{10^{-3},\dots,10^{2}\}$ with stratified 5-fold CV and ROC-AUC as the criterion. Random Forest~\cite{breiman2001rf} (100 trees, balanced class weights) and XGBoost~\cite{chen2016xgboost} (100 trees, depth~4, learning rate~0.1, \code{scale\_pos\_weight} $=N_0/N_1$) use fixed settings and were not tuned. The RQ2 experiments change one factor of the tuned LR at a time under the same 5-fold CV (seed~42): no class weighting, SMOTENC oversampling inside each training fold~\cite{chawla2002smote,lemaitre2017imblearn}, ANOVA-$F$ selection of the top 50\% of transformed features, removal of standardization, and the decision threshold. The threshold was swept from 0.10 to 0.90 on out-of-fold training predictions. SHAP values for LR were computed on 500 test rows with a 500-row training background. Ranking stability was measured over 100 bootstrap resamples of those rows. Table~\ref{tab:rqmap} maps every research question to its metric, experiment, and baseline.
+
+\begin{algorithm}[!t]
+\caption{Leakage-aware evaluation protocol (notebook)}
+\label{alg:protocol}
+\begin{algorithmic}[1]
+\Require data $\mathcal{D}$, candidate pipelines $\mathcal{M}$, grid $\Theta$, seed $s=42$
+\Ensure test metrics, CV metrics, bootstrap CIs, saved model
+\State $(\mathcal{D}_{tr},\mathcal{D}_{te})\gets$ \Call{StratifiedSplit}{$\mathcal{D}$, 0.2, $s$}
+\State $\theta^{*}\gets\arg\max_{\theta\in\Theta}$ mean 5-fold CV ROC-AUC of LR$_\theta$ on $\mathcal{D}_{tr}$
+\For{each $m\in\mathcal{M}\cup\{\text{LR}_{\theta^*}\}$}
+  \For{$k=1$ \textbf{to} $5$} \Comment{folds of $\mathcal{D}_{tr}$ only}
+    \State fit imputer, scaler, encoder, sampler, $m$ on fold train
+    \State score fold validation $\rightarrow$ $P,R,F_1$, AUC, AP
+  \EndFor
+  \State refit $m$ on $\mathcal{D}_{tr}$; evaluate once on $\mathcal{D}_{te}$
+\EndFor
+\State CIs $\gets$ 1,000 bootstrap resamples of $\mathcal{D}_{te}$ (fixed model)
+\State export pipeline, metadata, schema; verify reload on 100 rows
+\end{algorithmic}
+\textit{Cost:} $O(K\,|\Theta|\,T_{\mathrm{fit}}(N))$ for tuning with $K=5$ folds; bootstrap $O(B\,n_{te}\log n_{te})$ with $B=1000$.
+\end{algorithm}
+
+\begin{table}[!t]
+\caption{Research Question, Metric, Experiment, and Baseline}
+\label{tab:rqmap}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}L{0.10\columnwidth}L{0.24\columnwidth}L{0.30\columnwidth}L{0.24\columnwidth}@{}}
+\toprule
+\textbf{RQ} & \textbf{Metric} & \textbf{Experiment} & \textbf{Baseline}\\
+\midrule
+RQ1 & ROC-AUC, AP, $P$, $R$, $S$, $F_1$ & held-out test; 5-fold CV; bootstrap CI & majority class; AUC\,0.5; AP\,=\,prevalence\\
+RQ2 & same, CV mean $\pm$ SD & model family; weighting; SMOTENC; selection; scaling; threshold & tuned LR, all features, $\tau=0.5$\\
+RQ3 & $I_f$, mean rank $\pm$ SD, Spearman $\rho$ & LinearExplainer, 500 rows; 100 bootstraps & full-sample ranking\\
+System & latency, $P_{95}$, $X$, RSS, $E$ & E1--E5 (Section~II-F) & \code{/health} on the same server; SLO\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{System Architecture and Deployment}
+Fig.~\ref{fig:arch} shows the architecture. The offline notebook stage exports a versioned artifact set: the pipeline (4,954 bytes), metadata, an input schema with observed training ranges, 16 result CSVs, and figures. At start-up the service loads the pipeline, records its SHA-256, and checks its feature names and order, classes, and the 0.5 threshold against the metadata. If they do not match, the API answers HTTP~503 and the dashboard shows an error instead of predicting. A FastAPI~\cite{fastapi} service (one uvicorn worker) exposes \code{/predict}, \code{/health}, and \code{/metrics}. A Streamlit~\cite{streamlit} dashboard offers seven pages: home, assessment form, research lab, explainable AI, performance lab, about, and a guided demo. The core package separates validation, inference, explanation, and performance measurement, and the dashboard and the API share it. The system runs in two deployments. Deployment~A, a local testbed, produced every reported performance number. Deployment~B is a public demonstration on Streamlit Community Cloud that redeploys from the GitHub main branch~\cite{sleepsense_repo}.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_architecture.pdf}
+\caption{SleepSense architecture: offline ML stage, versioned artifacts, runtime components (Streamlit UI, FastAPI service, shared core package, load generator), telemetry outputs, and the two deployments.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Runtime Path and Performance Harness}
+Fig.~\ref{fig:flow} and Algorithm~\ref{alg:predict} give the critical \code{/predict} path. Requests that fail validation are rejected with per-field messages before any model call. Algorithm~\ref{alg:stress} gives the stepped stress test implemented in \code{perf.StressRunner}. A single command (\code{python -m benchmarks.run\_all}) runs five experiments and writes every request, level summary, and memory sample to \code{results/}~\cite{jain1991art}:
+\begin{itemize}
+\item \textbf{E1} in-process inference, batch sizes 1--1,000, 30 runs each;
+\item \textbf{E2} \code{POST /predict} at $c=1,2,\dots,256$, 300 requests per level, 5 independent repeats;
+\item \textbf{E3} the same ramp on \code{GET /health} (no validation or model), as the framework baseline;
+\item \textbf{E4} fault injection: 20\% malformed payloads at $c=8$;
+\item \textbf{E5} timeout sensitivity: client timeouts of 0.05--1.0\,s at $c=32$.
+\end{itemize}
+Each ramp ends with a recovery probe at $c=1$. Inputs are synthetic valid profiles drawn with a fixed seed (42 plus the repeat index), so no participant data reach the service.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_flowchart.pdf}
+\caption{Flowchart of the \code{/predict} request path as implemented in \code{api.py}, \code{validation.py}, and \code{inference.py}.}
+\label{fig:flow}
+\end{figure}
+
+\begin{algorithm}[!t]
+\caption{Validated prediction (\code{ModelService.predict})}
+\label{alg:predict}
+\begin{algorithmic}[1]
+\Require payload $P$; fitted pipeline $\Pi$; schema $\mathcal{S}$ (13 fields); training ranges $\mathcal{R}$
+\Ensure $(\hat y,\hat p,\text{warnings})$ or field errors $\mathcal{E}$
+\State $\mathcal{E}\gets\{f:\ f\in P\setminus\mathcal{S}\}$ \Comment{unknown fields}
+\For{each $s\in\mathcal{S}$ in training order}
+  \If{$P[s]$ blank} \textbf{if} $s$ required \textbf{then} add error \textbf{else} $x_s\gets$ NaN
+  \ElsIf{$s$ numeric} $x_s\gets$ float; check finite and plausible bounds
+  \Else\ $x_s\gets$ int; check $x_s\in$ allowed codes
+  \EndIf
+\EndFor
+\State \textbf{if} SBP $\le$ DBP \textbf{then} add error
+\State \textbf{if} $\mathcal{E}\neq\emptyset$ \textbf{then return} HTTP 422 with $\mathcal{E}$
+\State warn for imputed fields and values outside $\mathcal{R}$
+\State $\hat p\gets\Pi(\text{one-row frame}(\mathbf{x}))$; $\hat y\gets\mathbf{1}[\hat p>0.5]$
+\State \Return $(\hat y,\hat p,\text{warnings})$
+\end{algorithmic}
+\textit{Complexity:} $O(m+d)$ time and memory per request ($m=13$ inputs, $d=23$ features), i.e., constant.
+\end{algorithm}
+
+\begin{algorithm}[!t]
+\caption{Stepped stress test with breaking point}
+\label{alg:stress}
+\begin{algorithmic}[1]
+\Require levels $c_1<\dots<c_k$; $n$ requests per level; SLO $(P_{95}^{\max},E^{\max})$; timeout $\tau_c$; fault rate $\rho$; seed $s$
+\Ensure per-request records, level summaries, $c^{*}$, recovery flag
+\State assert \code{GET /health} $=200$; start RSS sampler (0.5\,s)
+\State $c^{*}\gets\bot$
+\For{$j=1$ \textbf{to} $k$}
+  \State $W\gets n$ profiles (seed $s+j$); mark $\lfloor\rho n\rfloor$ malformed
+  \State send $W$ from a pool of $c_j$ threads; record time, status, latency
+  \State summarize mean, SD, $P_{95}$, $X$, $E$, peak RSS
+  \If{$c^{*}=\bot$ \textbf{and} ($P_{95}>P_{95}^{\max}$ \textbf{or} $E>E^{\max}$)} $c^{*}\gets c_j$
+  \EndIf
+\EndFor
+\State recovered $\gets$ SLO met by 50 requests at $c=1$
+\State \Return records, summaries, $c^{*}$, recovered
+\end{algorithmic}
+\textit{Cost:} $O(\sum_j n)$ requests and $O(\sum_j n)$ memory for records.
+\end{algorithm}
+
+\subsection{Experimental Setup}
+Table~\ref{tab:env} lists the testbed. The ML experiments were run by the ML team in the notebook. The model was trained and served with the same scikit-learn, NumPy, and pandas versions. An automated suite of 134 unit and integration tests checks, among other things, that the API reproduces the exported model's probabilities.
+
+\begin{table}[!t]
+\caption{Testbed for the Reported System Measurements}
+\label{tab:env}
+\centering
+\footnotesize
+% Source: results/paper-20261210-042509-10ad/environment.json, docs/ENVIRONMENT.md
+\begin{tabular}{@{}L{0.26\columnwidth}L{0.66\columnwidth}@{}}
+\toprule
+\textbf{Item} & \textbf{Value}\\
+\midrule
+Hardware & Apple M2 (arm64), 8 logical CPUs, 8\,GB RAM\\
+OS & macOS 26.6.2 (Darwin 25.6.0)\\
+Runtime & Python 3.13.5; scikit-learn 1.6.1; NumPy 2.4.6; pandas 2.2.3\\
+Service & FastAPI 0.115.6, uvicorn 0.32.1, 1 worker\\
+Client & Python thread pool, \code{requests} 2.32.3, one session per thread\\
+Network & loopback (127.0.0.1); client and server on one host\\
+Run & 2026-12-09 23:25 UTC, run id \code{paper-20261210-042509-10ad}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ethics and Data Governance}
+The study uses a publicly archived, de-identified dataset for academic research. The raw file is not committed to the repository. Benchmarks use synthetic inputs. The dashboard keeps demo inputs only in memory for the current session and does not store them, and request contents are not written to the logs. Every output carries a notice that SleepSense is a research prototype and not a diagnostic tool.
+\authornote{State whether ethics approval or an exemption applied to this secondary analysis of public data, as your course requires.}
+
+% =====================================================================
+\section{Results}
+% =====================================================================
+\subsection{Predictive Performance Against the Baseline (RQ1)}
+Table~\ref{tab:test} reports the held-out test results. The majority baseline has accuracy 0.877 and recall~0. LR has ROC-AUC 0.583 and AP 0.157, against no-skill values of 0.500 and 0.123. Its bootstrap 95\% CIs are ROC-AUC 0.568--0.600, AP 0.146--0.171, recall 0.549--0.604, precision 0.141--0.162, specificity 0.539--0.559, and $F_1$ 0.226--0.254. Random Forest assigns the positive class to 4 of 9,897 records (recall 0.001). Table~\ref{tab:cv} gives the 5-fold CV results on the training split, and Fig.~\ref{fig:curves} shows the test ROC and precision--recall curves.
+
+\begin{table}[!t]
+\caption{Held-Out Test Performance ($n=9{,}897$; 1,214 Positive), Threshold 0.5}
+\label{tab:test}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+% Source: data/research/final_model_metrics.csv, confusion_matrices.csv (notebook step 41.1)
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Acc} & \textbf{BAcc} & $P$ & $R$ & $S$ & $F_1$ & \textbf{AUC} & \textbf{AP}\\
+\midrule
+Majority & 0.877 & 0.500 & 0.000 & 0.000 & 1.000 & 0.000 & 0.500 & 0.123\\
+LR (selected) & 0.552 & 0.563 & 0.152 & 0.577 & 0.549 & 0.240 & 0.583 & 0.157\\
+Random Forest & 0.877 & 0.500 & 0.250 & 0.001 & 1.000 & 0.002 & 0.546 & 0.140\\
+XGBoost & 0.580 & 0.561 & 0.153 & 0.537 & 0.586 & 0.239 & 0.577 & 0.158\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize Confusion matrices (TN\,/\,FP\,/\,FN\,/\,TP): Majority 8683\,/\,0\,/\,1214\,/\,0; LR 4768\,/\,3915\,/\,514\,/\,700; RF 8680\,/\,3\,/\,1213\,/\,1; XGBoost 5087\,/\,3596\,/\,562\,/\,652.}
+\end{table}
+
+\begin{table}[!t]
+\caption{Five-Fold Cross-Validation on the Training Split (Mean $\pm$ SD Over Folds)}
+\label{tab:cv}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+% Source: data/research/cross_validation_folds.csv (notebook step 27.1); SD with ddof=0, as in the notebook.
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model} & $P$ & $R$ & $F_1$ & \textbf{ROC-AUC} & \textbf{AP}\\
+\midrule
+Majority & 0.000 & 0.000 & 0.000 & 0.500 & 0.123\\
+LR & 0.148$\pm$0.003 & 0.572$\pm$0.010 & 0.235$\pm$0.005 & 0.575$\pm$0.006 & 0.157$\pm$0.005\\
+RF & 0.267$\pm$0.226 & 0.001$\pm$0.001 & 0.002$\pm$0.002 & 0.536$\pm$0.007 & 0.137$\pm$0.002\\
+XGB & 0.145$\pm$0.003 & 0.508$\pm$0.023 & 0.226$\pm$0.006 & 0.562$\pm$0.007 & 0.152$\pm$0.005\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.48\textwidth]{roc_curves.pdf}\hfill
+\includegraphics[width=0.48\textwidth]{pr_curves.pdf}
+\caption{Held-out test ROC curves (left) and precision--recall curves (right) for LR, Random Forest, and XGBoost; dashed lines are the no-skill references (notebook step~35, original exports).}
+\label{fig:curves}
+\end{figure*}
+
+\subsection{Effect of Modelling Choices (RQ2)}
+Table~\ref{tab:ablation} isolates one factor at a time. Grid search selected $C=0.001$ (CV ROC-AUC 0.5745, against 0.5741 for the default $C=1$). Without class weighting, LR predicts no positives at 0.5 ($F_1=0$) while its ROC-AUC is unchanged. Compared with class weighting, SMOTENC lowers ROC-AUC by 0.014 and AP by 0.009. Feature selection and removing standardization change ROC-AUC by less than 0.001. On out-of-fold training predictions, $F_1$ peaks at $\tau=0.49$ (0.2368, recall 0.631, specificity 0.483), compared with 0.2354 at $\tau=0.50$ (recall 0.572, specificity 0.540) (Fig.~\ref{fig:thr}). The deployed model keeps $\tau=0.5$. Table~\ref{tab:gender} reports test performance by gender code.
+
+\begin{table}[!t]
+\caption{One-Factor Experiments on Tuned LR (5-Fold CV, Mean; SD in Parentheses Where Exported)}
+\label{tab:ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+% Sources: smote_comparison.csv (step 40.2), diagnostic_experiment.csv (26),
+% feature_selection_comparison.csv (32.1), preprocessing_comparison.csv (33).
+\begin{tabular}{@{}L{0.29\columnwidth}ccccc@{}}
+\toprule
+\textbf{Variant} & $P$ & $R$ & $F_1$ & \textbf{AUC} & \textbf{AP}\\
+\midrule
+Reference: class weighting & 0.148 & 0.572 & 0.235 & 0.575 (0.006) & 0.157\\
+No class weighting & 0.000 & 0.000 & 0.000 & 0.574 (0.005) & 0.157\\
+SMOTENC, no weighting & 0.145 & 0.540 & 0.229 & 0.561 (0.008) & 0.149\\
+Top 50\% features (ANOVA $F$) & 0.148 & 0.575 & 0.235 & 0.574 (0.006) & 0.157\\
+Without standardization & 0.148 & 0.567 & 0.235 & 0.574 (0.005) & 0.157\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_threshold.pdf}
+\caption{Decision-threshold sweep for LR on out-of-fold training predictions (notebook step~39). $F_1$ is nearly flat around the deployed threshold of 0.5.}
+\label{fig:thr}
+\end{figure}
+
+\begin{table}[!t]
+\caption{LR Test Performance by Gender Code, Threshold 0.5}
+\label{tab:gender}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+% Source: data/research/gender_subgroup_analysis.csv (notebook step 36). Codes per Dryad codebook.
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Code} & $n$ (pos.) & \textbf{Prev.} & $P$ & $R$ & $S$ & \textbf{AUC} & \textbf{AP}\\
+\midrule
+1 (male) & 5,232 (554) & 0.106 & 0.135 & 0.478 & 0.638 & 0.577 & 0.136\\
+2 (female) & 4,665 (660) & 0.141 & 0.164 & 0.659 & 0.446 & 0.571 & 0.174\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explanations (RQ3)}
+Fig.~\ref{fig:shap} ranks the 13 variables by mean absolute grouped SHAP value for LR. Exercise (\code{EX}, 0.107), physical activity (\code{PA}, 0.094), and age (0.076) rank highest, followed by meals (0.051), gender (0.042), and SBP (0.035). BMI (0.006) and smoking (0.003) rank lowest. Over 100 bootstrap resamples, the mean Spearman correlation with the full-sample ranking was 0.9999 (SD 0.0005, minimum 0.9945). Only \code{AI} and \code{DF} ever exchanged ranks, with mean ranks 8.01 and 8.99.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{fig_grouped_shap.pdf}
+\caption{Grouped SHAP importance for LR (500 test rows; notebook step~37) with mean rank $\pm$ SD over 100 bootstrap resamples (step~38). Higher values mean larger average contribution to the log-odds, not a causal effect.}
+\label{fig:shap}
+\end{figure}
+
+\subsection{System Performance (General Objective)}
+In-process inference (E1, $n=30$ runs each) took $2.72\pm0.15$\,ms for one row and $3.20\pm0.16$\,ms for 1,000 rows (about 313,600 rows/s). The process RSS was about 191--193\,MB, and the peak traced Python allocation was 0.56\,MB at batch 1,000. Table~\ref{tab:stress} and Fig.~\ref{fig:stress} give the HTTP ramps (E2, E3). For \code{/predict}, throughput levelled off at about 231\,req/s from $c=32$, and mean latency then grew roughly in proportion to $c$. The SLO broke at $c^{*}=64$ in all 5 repeats ($P_{95}$ 345--388\,ms), and the recovery probe met the SLO after every ramp. No \code{/predict} or \code{/health} request failed (0 of 13,500 for each endpoint). \code{/health} did not reach a breaking point up to $c=256$. The highest API RSS sampled during a \code{/predict} level was 142.6--203.1\,MB, with no growth across levels. Table~\ref{tab:diag} gives the diagnostic experiments. With 20\% malformed requests, all 112 invalid payloads were rejected with HTTP~422 and no errors occurred. Client timeouts of 0.05\,s and 0.1\,s failed 299 of 300 requests, while 0.25\,s and 1.0\,s failed none. After the 0.05\,s run, the recovery probe still failed 15 of 20 requests.
+
+\begin{table}[!t]
+\caption{End-to-End HTTP Ramp: \code{/predict} vs.\ \code{/health} Baseline (5 Repeats $\times$ 300 Requests per Level; Mean $\pm$ SD Across Repeats)}
+\label{tab:stress}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+% Source: results/paper-20261210-042509-10ad/E2E3_aggregate_*.csv
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\code{POST /predict}} & \multicolumn{2}{c}{\code{GET /health}}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+$c$ & mean (ms) & $P_{95}$ (ms) & $X$ (req/s) & $P_{95}$ (ms) & $X$ (req/s)\\
+\midrule
+1 & 5.33$\pm$0.17 & 5.67$\pm$0.25 & 187$\pm$6 & 1.15$\pm$0.05 & 990$\pm$10\\
+8 & 35.78$\pm$1.01 & 43.22$\pm$1.51 & 222$\pm$6 & 5.87$\pm$0.39 & 1978$\pm$76\\
+32 & 135.16$\pm$0.65 & 167.62$\pm$14.78 & 231$\pm$1 & 23.80$\pm$0.50 & 1967$\pm$15\\
+\textbf{64} & 263.89$\pm$0.86 & \textbf{355.09$\pm$18.19} & 232$\pm$1 & 30.30$\pm$2.03 & 1866$\pm$18\\
+128 & 512.92$\pm$3.99 & 632.69$\pm$20.15 & 231$\pm$1 & 33.15$\pm$1.29 & 1849$\pm$16\\
+256 & 978.09$\pm$22.91 & 1171.55$\pm$30.67 & 232$\pm$2 & 31.08$\pm$2.59 & 1858$\pm$11\\
+\bottomrule
+\end{tabular}\\[3pt]
+\parbox{\columnwidth}{\footnotesize Errors: 0 of 13,500 requests per endpoint over $c=1,2,4,\dots,256$ (all nine levels; six shown). Bold: SLO breach.}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig_stress.pdf}
+\caption{Stepped load ramp on the local testbed (5 repeats $\times$ 300 requests per level): (a)~$P_{95}$ latency on a log scale with the 250\,ms SLO, (b)~throughput. Error bars are SD across repeats. Source: \code{results/paper-20261210-042509-10ad/}.}
+\label{fig:stress}
+\end{figure*}
+
+\begin{table}[!t]
+\caption{Diagnostic Experiments: Fault Injection (E4) and Timeout Sensitivity (E5)}
+\label{tab:diag}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+% Source: REPORT_paper-20261210-042509-10ad.md, stress_levels_E4*/E5*.csv
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Run} & $c$ & $n$ & \textbf{OK} & \textbf{422} & \textbf{Err.} & $P_{95}$ (ms)\\
+\midrule
+E4 ramp, 20\% malformed & 8 & 500 & 388 & 112 & 0 & 40.4\\
+E4 recovery & 1 & 50 & 38 & 12 & 0 & 5.4\\
+\midrule
+E5 timeout 0.05\,s & 32 & 300 & 1 & -- & 299 & 57.4\\
+\quad recovery & 1 & 20 & 5 & -- & 15 & 52.5\\
+E5 timeout 0.10\,s & 32 & 300 & 1 & -- & 299 & 112.2\\
+\quad recovery & 1 & 20 & 18 & -- & 2 & 102.0\\
+E5 timeout 0.25\,s & 32 & 300 & 300 & -- & 0 & 173.4\\
+E5 timeout 1.00\,s & 32 & 300 & 300 & -- & 0 & 173.0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Discussion}
+% =====================================================================
+\authornote{This section must be written in your own words (rubric 4.4; university AI-use policy). Each subsection below lists the evidence it must cover and questions to answer. Delete the guidance text once you have written the paragraph.}
+
+\subsection{Overall Evaluation and Feasibility}
+Evidence: the end-to-end pipeline, service, and dashboard run, as shown by 134 passing tests, the API matching the exported model, and the public deployment. RO1--RO3 were addressed with the evidence in Tables~\ref{tab:test}--\ref{tab:diag}.
+\authornote{Did the MVP meet the general objective? Which planned items were dropped (dependence plots, paired-difference tests, tuning of RF/XGBoost, repeated-seed robustness), and why? Justify these scope boundaries, as rubric 3.1 requires.}
+
+\subsection{Prediction Performance (RQ1)}
+Evidence: LR ROC-AUC 0.583 with a CI that excludes 0.5, and AP 0.157 against a prevalence of 0.123. The majority baseline has higher accuracy (0.877) but zero recall. LR produces 3,915 false positives for 700 true positives.
+\authornote{Answer RQ1. Explain why accuracy is misleading here~\cite{saito2015pr} and what an AUC near 0.58 means in practice. Discuss why 13 baseline variables may carry little signal about a single-item self-report one year later, using the omitted factors (stress, depression, sleep duration) from Section~II and~\cite{matsumoto2017nagahama}.}
+
+\subsection{Model Comparison and Imbalance Handling (RQ2)}
+Evidence: LR $\geq$ XGBoost $>$ RF on CV and test ROC-AUC. RF collapses to the majority class at $\tau=0.5$ even with balanced class weights. Class weighting changes the operating point but not the ranking quality (equal AUC). SMOTENC is slightly worse than weighting. Feature selection and scaling have no measurable effect. The F1-optimal threshold of 0.49 gains only 0.0014 $F_1$. Recall is higher and specificity lower for code~2 than for code~1, with similar AUC.
+\authornote{Answer RQ2 and explain \emph{why}, for example why a linear model can match boosted trees when the signal is weak, and why weighting moves the threshold rather than the ranking. Was the comparison fair, given that only LR was tuned? Interpret the gender difference as a difference in operating point and prevalence, not in discrimination. Decide whether 0.49 should be used.}
+
+\subsection{Predictor Interpretation (RQ3)}
+Evidence: \code{EX}, \code{PA}, and age dominate the LR explanations, and the ranking is stable under row resampling.
+\authornote{Answer RQ3. Relate the ranking to Hidaka \textit{et al.}~\cite{hidaka2019exercise} and Wakasugi \textit{et al.}~\cite{wakasugi2014lifestyle}. State clearly that SHAP describes model behaviour (association), not causation, and that the stability check resamples explained rows for one fitted model. It does not test stability across folds or seeds as RO3 planned; say so.}
+
+\subsection{System Performance, Trade-offs, and Failure Modes}
+Evidence: the measurements are consistent with Little's law~\cite{little1961queue}. At $c=64$, $X\bar{L}=232\times0.264\,\mathrm{s}\approx61$ requests are in the system, close to the 64 clients. At $c=1$, \code{/predict} costs 4.3\,ms more than \code{/health} (5.33 vs.\ 1.00\,ms mean), of which in-process inference accounts for 2.7\,ms. \code{/health} saturates about 8 times higher than \code{/predict}. The timeout runs show that abandoned requests keep the server busy after the client has given up.
+\authornote{Explain the plateau in your own words. Our hypothesis, which was \emph{not tested}, is that one uvicorn worker with Python's GIL serialises the model calls. Name mitigations you would test (more workers, batching, a NumPy-only scoring path) and the trade-offs (memory per worker, complexity). Discuss tail latency~\cite{dean2013tail} and why the 0.05\,s timeout recovered slowly. If you add cloud measurements (see AUTHOR\_DECISIONS.md, item E1), report them separately from the local testbed.}
+
+\subsection{Limitations and Threats to Validity}
+\textit{Internal:} the test set was also used during early exploration in the notebook before the final model was fixed, so held-out estimates may be slightly optimistic. Only LR was tuned. Notebook runs used a single seed. Client and server shared one machine, so they competed for CPU.
+\textit{External:} one prefecture, one pair of years, and no external validation. Loopback networking excludes network latency, and synthetic request profiles may differ from real inputs.
+\textit{Construct:} the outcome is a single self-reported item. Probabilities are uncalibrated~\cite{vancalster2019calibration}. Measurement units of the numeric inputs are not stated in the source data.
+\authornote{Confirm this list, add anything the panel may ask about, and state how each threat could be reduced.}
+
+% =====================================================================
+\section{Conclusion and Future Work}
+% =====================================================================
+\authornote{Write the conclusion yourselves, answering RQ1--RQ3 in one or two sentences each with the key number, then summarizing what was built and measured. Suggested future work grounded in the results: external validation; calibration; richer predictors (sleep duration, stress, mood); tuning of tree models with nested CV; repeated-seed and fold-level SHAP stability; multi-worker serving; and benchmarking of the cloud deployment.}
+
+\section*{AI-Use and Authorship Statement}
+\authornote{Final wording is the authors' responsibility. Suggested facts, from docs/AI\_ASSISTANCE\_LOG.md: a generative AI assistant (Claude, Anthropic) was used to (i)~implement and test the web application, API, and benchmark harness under the direction of A.~Hamidova; (ii)~organize the notebook outputs and benchmark logs into the tables and figures of this paper and draft the LaTeX framework, Methodology wording, and pseudocode from the code; and (iii)~audit the manuscript against the course rubric. The AI did not train or change the model, did not produce any measurement, and did not write the Discussion or Conclusion. All references added during drafting were checked by the authors. The authors take full responsibility for the content.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
