@@ -38,12 +38,4 @@ MAX_TIMEOUT_S = 10.0
 DEFAULT_SLO_P95_MS = 250.0
 DEFAULT_SLO_ERROR_RATE = 0.01  # 1 %
 
-# Where this process runs. Streamlit Community Cloud mounts apps under /mount/src.
-# Live performance numbers are only comparable with the paper when DEPLOYMENT == "local".
-DEPLOYMENT = os.environ.get("SLEEPSENSE_DEPLOYMENT") or (
-    "streamlit-cloud" if str(ROOT_DIR).startswith("/mount/src") else "local")
-
-# The locally measured benchmark run reported in the paper (docs/ENVIRONMENT.md).
-PAPER_RUN_ID = "paper-20261210-042509-10ad"
-
 GITHUB_URL = os.environ.get("SLEEPSENSE_GITHUB_URL", "https://github.com/rakhimovaz/SleepSense-ML")
