@@ -65,8 +65,9 @@ precision 0.152, specificity 0.549, F1 0.240. Majority baseline: accuracy 0.877,
 - Likely bottleneck: one uvicorn worker plus the GIL, so model calls are serialised. Mitigations: multiple workers or processes,
   a NumPy-only scoring path, or batching.
 - Threats to validity: client and server on one machine (CPU contention), loopback network (no real network latency),
-  synthetic inputs, one hardware platform, test-set reuse during ML exploration, uncalibrated scores, transcribed tables.
+  synthetic inputs, one hardware platform, test-set reuse during ML exploration, uncalibrated scores.
 
 ## Scope boundaries (features not in the MVP)
-No user accounts or persistence; no calibrated risk; no clinical validation; no cloud deployment; no mobile app;
-SHAP beeswarm not re-rendered (per-sample SHAP values were not exported).
+No user accounts or persistence; no calibrated risk; no clinical validation; no mobile app. The public Streamlit
+Community Cloud site is a demonstration host only; all performance numbers in the paper come from the local run.
+The SHAP beeswarm and waterfall are the notebook's own exported figures (data/research/figures/).

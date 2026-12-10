@@ -59,8 +59,8 @@ def render_result(result: dict[str, Any], compact: bool = False) -> None:
     with c1:
         color = theme.PINK if pred.predicted_class == 1 else theme.CYAN
         theme.html(f"""<div class="ss-result">
-            <div class="ss-eyebrow">Predicted class (threshold {pred.decision_threshold:.2f})</div>
-            <div class="cls" style="color:{color}">{theme.esc(pred.class_name)}</div>
+            <span class="ss-eyebrow">Predicted class · threshold {pred.decision_threshold:.2f}</span>
+            <div class="cls" style="color:{color};margin-top:.6rem">{theme.esc(pred.class_name)}</div>
             <p style="margin:.4rem 0 0 0;color:#d9d6ff">Model score <b>{pred.probability:.3f}</b>
             &nbsp;·&nbsp; log-odds {pred.logit:+.3f} &nbsp;·&nbsp; inference {pred.latency_ms:.1f} ms</p>
             </div>""")
@@ -81,7 +81,7 @@ def render_result(result: dict[str, Any], compact: bool = False) -> None:
         ))
         theme.chart(fig, height=260)
 
-    st.markdown("##### Why did the model give this score?")
+    theme.section("Why did the model give this score?")
     contribution_chart(expl)
     st.caption("Bars show each feature's exact contribution to the model's log-odds, compared with a reference "
                "profile (training mean for measurements, most common answer for habits). Positive bars push the "
@@ -120,16 +120,11 @@ A single prediction is therefore weak evidence.
     except research_data.MissingResearchFile as exc:
         st.warning(str(exc))
     with st.expander("Model limitations"):
-        st.markdown(
-            """
-- Modest discrimination (test ROC-AUC ≈ 0.58; majority baseline 0.50). Not suitable for individual decisions.
-- Scores are uncalibrated and depend on the class-weighting choice.
-- Trained on Japanese specified health check-up participants aged 41-74 (2014 → 2015); may not generalise.
-- NRS is self-reported, from a single questionnaire item.
-- The test set was also used during exploration, so test metrics may be slightly optimistic.
-- Not a diagnostic or screening tool; no treatment advice is given.
-"""
-        )
+        meta = research_data.model_metadata()
+        st.markdown("\n".join(f"- {item}." for item in meta.get("limitations", [])))
+        st.caption(f"From models/model_metadata.json. The decision threshold is fixed at {meta['default_threshold']:.2f}; "
+                   f"the experimental F1-optimal threshold ({meta['experimental_optimized_threshold']:.2f}, training CV) "
+                   "is reported in the Research Lab but not used.")
 
 
 def render_form() -> dict[str, Any] | None:
@@ -142,8 +137,8 @@ def render_form() -> dict[str, Any] | None:
         b3.markdown('<span class="ss-pill">Synthetic demo profile loaded</span>', unsafe_allow_html=True)
 
     with st.form("assessment_form", border=True):
-        groups = {"Demographic": "👤 Demographic", "Health": "🩺 Health measurements (2014)",
-                  "Lifestyle": "🌿 Lifestyle habits (2014)"}
+        groups = {"Demographic": "Demographic", "Health": "Health measurements (2014)",
+                  "Lifestyle": "Lifestyle habits (2014)"}
         for group, title in groups.items():
             st.markdown(f"##### {title}")
             specs = [f for f in FEATURES if f.group == group]
@@ -152,7 +147,8 @@ def render_form() -> dict[str, Any] | None:
                 with cols[i % 3]:
                     _widget(spec)
         st.caption("Measurement units are not stated in the source codebook; shown units are inferred. "
-                   "Fields marked optional may be left blank.")
+                   "Fields marked optional may be left blank. Values outside the training data range are accepted "
+                   "with a warning (models/input_schema.json).")
         submitted = st.form_submit_button("Predict", type="primary", use_container_width=True)
     if submitted:
         return {name: st.session_state.get(KEY + name) for name in FEATURE_ORDER}
@@ -189,5 +185,5 @@ def render() -> None:
     if payload is not None:
         st.session_state["assessment_result"] = run_prediction(payload)
     if "assessment_result" in st.session_state:
-        st.divider()
+        st.write("")
         render_result(st.session_state["assessment_result"])

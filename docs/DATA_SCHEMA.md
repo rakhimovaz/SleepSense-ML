@@ -13,8 +13,8 @@ Source of truth: `src/sleepsense/schema.py`. Order is the model's `feature_names
 | 3 | `2014BMI` | float64 | 10-60 | BMI (kg/m², inferred) | no |
 | 4 | `2014SBP` | float64 | 60-260, > DBP | systolic BP (mmHg, inferred) | no |
 | 5 | `2014DBP` | float64 | 30-160 | diastolic BP (mmHg, inferred) | no |
-| 6 | `2014FPG` | float64 | 40-500 | fasting plasma glucose (mg/dL, inferred) | yes → training median 96 |
-| 7 | `2014HbA1c` | float64 | 3-15 | HbA1c (%, inferred) | yes → training median 5.6 |
+| 6 | `2014FPG` | float64 | 28-500 | fasting plasma glucose (mg/dL, inferred) | yes → training median 96 |
+| 7 | `2014HbA1c` | float64 | 2.3-15 | HbA1c (%, inferred) | yes → training median 5.6 |
 | 8 | `2014smoking` | int64, cat. | 1, 2 | 1 = present, 2 = absent | no |
 | 9 | `2014EX` | int64, cat. | 1, 2 | exercise habit: 1 = present, 2 = absent | no |
 | 10 | `2014PA` | int64, cat. | 1, 2 | physical-activity habit: 1 = present, 2 = absent | no |
@@ -25,9 +25,11 @@ Source of truth: `src/sleepsense/schema.py`. Order is the model's `feature_names
 * Category codes = the fitted `OneHotEncoder.categories_` (verified by `tests/test_model.py`).
 * Meanings come from the Dryad usage notes (https://doi.org/10.5061/dryad.31zcrjdjn). Units are **not** stated
   there. Shown units are inferred and agree with the medians stored in the model.
-* Plausibility bounds (except age) are engineering limits set by the team, not dataset statistics.
+* Plausibility bounds (except age) are engineering limits set by the team, widened where needed so that every value
+  observed in training is accepted. Values that pass these bounds but fall outside the observed training range in
+  `models/input_schema.json` (exported in notebook step 42.1) are accepted with an "extrapolating" warning.
 
-**Target** `2015NRS`: code 1 → class 0 (NRS absent), code 2 → class 1 (NRS present). The mapping is verified in notebook step 31 against Dryad.
+**Target** `2015NRS`: code 1 → class 0 (NRS absent), code 2 → class 1 (NRS present). Notebook step 31 documents this mapping against Dryad; the exported metadata flag `target_mapping_verified` is still `false`.
 
 ## 2. Prediction output (`POST /predict` → 200)
 | Field | Type | Meaning |

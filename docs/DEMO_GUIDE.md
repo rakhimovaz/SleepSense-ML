@@ -37,7 +37,7 @@
 - **Complexity?** Constant per prediction. The stress test costs O(total requests).
 - **Baseline fair?** For ML: the majority class is the standard lower bound for imbalanced data, and RF and XGBoost were tuned for imbalance too. For systems: `/health` on the same server isolates the model and validation cost.
 - **Where did it fail and why?** Report the measured breaking point. Cause: single uvicorn worker plus GIL plus a client on the same CPU, so requests queue. Fixes: more workers, a separate load machine.
-- **Threats to validity?** Test-set reuse, uncalibrated scores, one population, client and server on one machine, transcribed tables.
+- **Threats to validity?** Test-set reuse, uncalibrated scores, one population, client and server on one machine; the public cloud site is not the benchmark environment.
 - **Data protection / AI use?** No personal data stored, synthetic demo, public anonymised dataset. AI use declared in docs/AI_ASSISTANCE_LOG.md.
 
 ## If something goes wrong

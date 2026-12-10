@@ -14,6 +14,20 @@ The selected model is a regularised, class-balanced **logistic regression** (tes
 This repository is the MVP: a web application that serves the trained model, explains its predictions, shows the
 research results, and contains an automated benchmark and stress-testing harness with raw telemetry.
 
+**Live site:** https://sleepsense.streamlit.app (Streamlit Community Cloud, Python 3.12).
+
+### Website
+A dark "night sky" interface (starfield, glowing moon, violet/cyan gradients, glass cards, floating pill navigation)
+with seven pages: **Home**, **Sleep Assessment**, **Research Lab**, **Explainable AI**, **Performance Lab**,
+**About & Methodology** and **Professor Demo Mode**. Animations are CSS-only and switch off when the operating system
+asks for reduced motion. The home page's "model constellation" draws the 13 inputs feeding the single
+logistic-regression output, with line widths taken from the exported grouped SHAP values (there are no hidden layers).
+
+### ML artifacts in use (final package, `SleepSense_ML_Experiments-4`)
+The model, metadata, input schema, all result CSVs and the notebook figures are synchronised from the ML team's final
+package without retraining; see [data/research/PROVENANCE.md](data/research/PROVENANCE.md). The deployed decision
+threshold is **0.50**. The F1-optimal threshold 0.49 (training CV) is shown in the Research Lab but not used.
+
 ## 2. Architecture overview
 ![architecture](docs/architecture.svg)
 
@@ -72,9 +86,11 @@ curl -X POST localhost:8765/predict -H "content-type: application/json" -d '{"ge
 ```bash
 python -m pytest
 ```
-88 tests: model loading and compatibility, prediction consistency against the raw pipeline, exactness of explanations,
-input validation and invalid inputs, API behaviour (200/422), research-file integrity, and a live stress-runner test
-(including fault injection, timeouts and an unreachable server).
+134 tests: model loading and compatibility, prediction consistency against the raw pipeline, exactness of explanations,
+input validation and invalid inputs, API behaviour (200/422), research-file integrity, a live stress-runner test
+(including fault injection, timeouts and an unreachable server), and `tests/test_final_package.py`, which checks the
+final ML package: model SHA-256, metadata vs model parameters, threshold 0.50 vs scikit-learn `predict`, input schema,
+and internal consistency of the exported metrics, confusion matrices, bootstrap CIs, threshold table, subgroups and SHAP.
 
 ## 7. Benchmarks and stress tests (one command)
 ```bash
@@ -101,12 +117,15 @@ docs/         architecture & request-flow diagrams, data schema, environment, de
 
 ## 9. Known limitations
 - Modest predictive performance (ROC-AUC ≈ 0.58). Precision is 15% at 58% recall. Not suitable for individual decisions.
-- Scores are uncalibrated (balanced class weights). The decision threshold is fixed at 0.5 by the trained model.
+- Scores are uncalibrated (balanced class weights). The decision threshold is fixed at 0.50; the experimental 0.49 is not used.
+- At the shared threshold, recall and specificity differ between men and women (Research Lab → Subgroups).
+- The exported metadata still marks the target label mapping as unverified (`target_mapping_verified: false`), although notebook step 31 documents it.
 - Population: Japanese check-up participants aged 41-74. The app rejects ages outside the training range.
 - Units of numeric inputs are not stated in the dataset codebook. Shown units are inferred.
-- The SHAP beeswarm cannot be redrawn because only mean |SHAP| was exported. Individual explanations use an exact linear decomposition.
-- Several research tables (confusion matrices, feature selection, scaling ablation, bootstrap CIs) were transcribed from notebook output (see `data/research/PROVENANCE.md`).
-- Single-machine deployment. Load generator and server share one CPU, and uvicorn uses a single worker.
+- The SHAP beeswarm and waterfall are shown as the notebook's static figures. Individual explanations in the app use an exact linear decomposition.
+- `dataset_summary.csv` is the only research table transcribed by hand; all others are machine-exported (see `data/research/PROVENANCE.md`).
+- Reported performance numbers come from one local machine (run `paper-20261210-042509-10ad`, Apple M2, loopback). The Performance Lab labels them as local; live runs on Streamlit Community Cloud measure a shared container and are not comparable.
+- Benchmarks: load generator and server share one CPU, and uvicorn uses a single worker.
 - No user accounts or database. Inputs are not stored.
 
 ## 10. Data and ethics

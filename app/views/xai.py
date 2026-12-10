@@ -1,4 +1,4 @@
-"""Explainable AI: global SHAP (exported), grouping, model coefficients, individual explanation."""
+"""Explainable AI: global and grouped SHAP (exported), stability, coefficients, individual explanation."""
 from __future__ import annotations
 
 import numpy as np
@@ -9,14 +9,14 @@ import streamlit as st
 from sleepsense import research_data as rd
 from sleepsense.inference import ModelLoadError, get_service
 from sleepsense.schema import DEMO_PROFILE, FEATURE_BY_NAME, pretty_feature
-from ui import theme
+from ui import theme, visuals
 from views.assessment import contribution_chart, run_prediction
 
 
 def global_shap_chart(top: int = 23, height: int = 620) -> None:
     df = rd.shap_importance().head(top).iloc[::-1]
     colors = [theme.CYAN if f.startswith("num__") else theme.VIOLET for f in df["Feature"]]
-    fig = go.Figure(go.Bar(x=df["Importance"], y=df["label"], orientation="h", marker_color=colors,
+    fig = go.Figure(go.Bar(x=df["Importance"], y=df["label"], orientation="h", marker=dict(color=colors, cornerradius=5),
                            customdata=df["Feature"],
                            hovertemplate="<b>%{y}</b><br>%{customdata}<br>mean |SHAP| = %{x:.4f}<extra></extra>"))
     fig.update_layout(title="Global importance: mean |SHAP value| (cyan = measurement, violet = habit category)",
@@ -28,9 +28,11 @@ def grouped_shap_chart(height: int = 420) -> None:
     g = rd.shap_grouped()
     g["label"] = g["original"].map(lambda n: FEATURE_BY_NAME[n].label)
     g = g.iloc[::-1]
-    fig = go.Figure(go.Bar(x=g["Importance"], y=g["label"], orientation="h", marker_color=theme.LAVENDER,
-                           hovertemplate="<b>%{y}</b><br>Σ mean |SHAP| = %{x:.4f}<extra></extra>"))
-    fig.update_layout(title="Grouped by original feature (sum over one-hot columns)", xaxis_title="Σ mean |SHAP|")
+    fig = go.Figure(go.Bar(x=g["Importance"], y=g["label"], orientation="h",
+                           marker=dict(color=g["Importance"], colorscale=[[0, theme.DEEP_VIOLET], [1, theme.CYAN]],
+                                       cornerradius=5),
+                           hovertemplate="<b>%{y}</b><br>mean |Σ SHAP| = %{x:.4f}<extra></extra>"))
+    fig.update_layout(title="Grouped SHAP importance by original variable", xaxis_title="mean |Σ SHAP| (log-odds units)")
     theme.chart(fig, height=height)
 
 
@@ -44,25 +46,37 @@ def render() -> None:
         <b>how this model reacts to the data</b>. They do <b>not</b> show that changing a habit would change someone's sleep:
         these are associations in observational data, not causes.</p></div>""")
     st.write("")
-    tabs = st.tabs(["Global importance", "Grouped features", "Model direction", "Individual explanation"])
+    tabs = st.tabs(["Grouped importance", "Stability", "Encoded columns", "Model direction", "Individual explanation",
+                    "Notebook figures"])
     try:
         with tabs[0]:
-            global_shap_chart()
-            st.info("A SHAP beeswarm (summary) plot needs per-sample SHAP values. Only the mean |SHAP| per feature was "
-                    "exported (data/research/shap_importance.csv), so the beeswarm is shown in the notebook "
-                    "(step 28.2) and not re-drawn here.")
-        with tabs[1]:
             grouped_shap_chart()
-            st.caption("Summing mean |SHAP| over the one-hot columns of a variable gives an upper bound of that "
-                       "variable's true grouped importance. Per-sample values would be needed for the exact figure. "
-                       "By this measure the top four are Exercise, Physical activity, Age and Meals near bedtime.")
+            st.caption("Exact grouped importance exported by the notebook (step 37): for each of 500 test rows the SHAP "
+                       "values of a variable's one-hot columns are summed, then the mean absolute value is taken. "
+                       "The top four are Exercise habit, Physical-activity habit, Age and Meals close to bedtime.")
+        with tabs[1]:
+            _stability()
+        with tabs[2]:
+            global_shap_chart()
+            st.caption("Mean |SHAP| of each transformed column (23 columns after one-hot encoding). For a habit, both of "
+                       "its categories appear; read them together, or use the grouped view.")
     except rd.MissingResearchFile as exc:
         st.error(str(exc))
 
-    with tabs[2]:
+    with tabs[3]:
         _coefficients()
 
-    with tabs[3]:
+    with tabs[5]:
+        a, b = st.columns(2)
+        with a:
+            visuals.research_figure("shap_beeswarm")
+        with b:
+            visuals.research_figure("shap_waterfall")
+        st.caption("Beeswarm: every dot is one of 500 test rows; colour is the transformed feature value. Waterfall: "
+                   "SHAP explanation of the first sampled test row, from the notebook. Both use shap.LinearExplainer "
+                   "with a background of 500 training rows; the beeswarm shows the top 15 of 23 encoded columns.")
+
+    with tabs[4]:
         result = st.session_state.get("assessment_result")
         if not result or "prediction" not in result:
             st.caption("No assessment yet. Showing the synthetic demo profile.")
@@ -113,3 +127,29 @@ def _coefficients() -> None:
     st.caption("Pink pushes toward 'NRS predicted', cyan away from it. Strong regularisation (C = 0.001) keeps all "
                "coefficients small. For a habit, compare its categories with each other, e.g. Exercise = Present vs Absent; "
                "an isolated value has no meaning on its own.")
+
+
+def _stability() -> None:
+    ranks, runs = rd.shap_stability()
+    c = st.columns(3)
+    rho = runs["Spearman Correlation"]
+    with c[0]:
+        theme.kpi("Bootstrap resamples", f"{len(runs)}", "of the 500 SHAP rows")
+    with c[1]:
+        theme.kpi("Mean rank correlation", f"{rho.mean():.4f}", f"Spearman ρ · SD {rho.std(ddof=0):.4f}")
+    with c[2]:
+        theme.kpi("Lowest rank correlation", f"{rho.min():.4f}", "Spearman ρ · worst resample vs full ranking")
+    st.write("")
+    r = ranks.iloc[::-1].copy()
+    r["label"] = r["Feature"].map(lambda n: FEATURE_BY_NAME[n].label)
+    fig = go.Figure(go.Scatter(
+        x=r["Mean Rank"], y=r["label"], mode="markers",
+        marker=dict(size=14, color=theme.VIOLET, line=dict(color="#fff", width=1)),
+        error_x=dict(type="data", array=r["Rank Std"], color=theme.CYAN, thickness=2),
+        hovertemplate="<b>%{y}</b><br>mean rank %{x:.2f}<extra></extra>"))
+    fig.update_layout(title="Rank of each variable across bootstrap resamples (mean ± SD)",
+                      xaxis=dict(title="Rank (1 = most important)", dtick=1, range=[0.3, 13.7]))
+    theme.chart(fig, height=460)
+    st.caption("Notebook step 38: test rows were resampled 100 times and the grouped importance re-ranked. Only "
+               "Alcohol intake and Drinking frequency ever swapped places (ranks 8 and 9). The ranking is stable for "
+               "this model and sample; stability does not make the associations causal.")

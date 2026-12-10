@@ -38,8 +38,7 @@ def _nav(cur: int, where: str) -> None:
 
 def render() -> None:
     cur = st.session_state.setdefault("demo_step", 1)
-    st.markdown('<div class="ss-eyebrow">Professor Demo Mode</div>', unsafe_allow_html=True)
-    st.title(f"Step {cur} · {STEPS[cur - 1][0]}")
+    theme.page_header("Professor Demo Mode", f"Step {cur} · {STEPS[cur - 1][0]}")
     _progress(cur)
     _nav(cur, "top")
     st.write("")
@@ -47,16 +46,15 @@ def render() -> None:
 
 
 def _s1() -> None:
-    left, right = st.columns([1.4, 1], vertical_alignment="center")
-    with left:
-        theme.html(f"""<div class="ss-hero"><div style="display:flex;gap:.7rem;align-items:center">{theme.logo(60)}
-            <span class="ss-eyebrow">The Science of a Better Night</span></div><h1>SleepSense</h1>
-            <p class="lead"><b>Problem:</b> can routine check-up and lifestyle data from 2014 predict non-restorative
-            sleep in 2015? <br><b>Approach:</b> interpretable logistic regression vs. Random Forest, XGBoost and a
-            majority baseline on 49,483 adults aged 41-74.<br><b>System:</b> Streamlit UI + FastAPI inference service,
-            with an automated testing, benchmarking and stress-testing harness.</p></div>""")
-    with right:
-        st.markdown('<div class="ss-moon-wrap"><div class="ss-moon"></div></div>', unsafe_allow_html=True)
+    with st.container(key="ss_hero_demo"):
+        theme.html(f"""<div class="ss-hero" style="text-align:left;max-width:none;position:relative">
+            <div class="ss-moon" aria-hidden="true"></div>
+            <span class="ss-eyebrow">Understanding Sleep. Powered by Science.</span>
+            <h1 style="font-size:clamp(2.2rem,5vw,3.6rem)"><span class="l1">SleepSense</span></h1>
+            <p class="lead" style="margin-left:0;max-width:48rem"><b>Problem:</b> can routine check-up and lifestyle data
+            from 2014 predict non-restorative sleep in 2015?<br><b>Approach:</b> interpretable logistic regression vs.
+            Random Forest, XGBoost and a majority baseline on 49,483 adults aged 41-74.<br><b>System:</b> Streamlit UI +
+            FastAPI inference service, with an automated testing, benchmarking and stress-testing harness.</p></div>""")
     theme.disclaimer()
 
 

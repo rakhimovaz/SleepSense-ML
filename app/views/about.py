@@ -6,6 +6,7 @@ import base64
 import streamlit as st
 
 from sleepsense import config
+from sleepsense import research_data as rd
 from sleepsense.schema import ARTICLE_DOI_URL, DATA_SOURCE_URL
 from ui import theme
 
@@ -74,15 +75,17 @@ deployed transparently and reliably.
 | Step | What was done (notebook) |
 |---|---|
 | Data | Dryad health check-up dataset, 49,483 adults aged 41-74, no duplicates |
-| Target | 2015NRS: code 1 → class 0 (absent), code 2 → class 1 (present); 12.26% positive |
+| Target | 2015NRS: code 1 → class 0 (absent), code 2 → class 1 (present); 12.26% positive. Mapping documented in notebook step 31; metadata flag `target_mapping_verified` is still `false` |
 | Features | 13 variables from 2014: 6 numeric, 7 categorical |
 | Split | Stratified 80/20, random_state = 42 (39,586 / 9,897) |
 | Preprocessing | Numeric: median imputation + StandardScaler. Categorical: most-frequent imputation + one-hot (23 columns in total) |
 | Models | Majority-class baseline, Logistic Regression (balanced), Random Forest, XGBoost (scale_pos_weight) |
 | Tuning | GridSearchCV over C ∈ {0.001 … 100}, 5-fold stratified CV, ROC-AUC → C = 0.001 |
-| Experiments | Class-weight ablation, feature selection, scaling ablation, bootstrap CIs |
-| Explainability | shap.LinearExplainer on 500 test rows |
-| Deployment | Exported joblib pipeline, loaded unchanged by this application |
+| Imbalance | Class-weight ablation; SMOTENC oversampling inside CV folds compared with `class_weight='balanced'` (kept) |
+| Threshold | F1 sweep 0.10-0.90 on out-of-fold training predictions → 0.49 (experimental, not deployed); deployed threshold 0.50 |
+| Experiments | Feature selection, scaling ablation, bootstrap CIs (1,000 resamples), gender subgroup analysis |
+| Explainability | shap.LinearExplainer on 500 test rows; exact grouped SHAP per original variable; ranking stability over 100 bootstrap resamples |
+| Deployment | Final exported joblib pipeline + metadata + input schema, loaded unchanged by this application (SHA-256 pinned by tests) |
 """
         )
         st.latex(r"\hat p(x)=\sigma\!\left(b+\textstyle\sum_{j=1}^{23} w_j\,\phi_j(x)\right),\qquad "
@@ -110,13 +113,17 @@ the user's session, and research results are versioned CSV files (see docs/DATA_
 - **Predictive performance is modest.** Test ROC-AUC 0.583 (95% CI 0.568-0.600), precision 0.152 at recall 0.577.
 - **Uncalibrated scores.** Balanced class weights move scores toward 0.5, so they are not probabilities of NRS.
 - **Test-set reuse.** The test set was viewed during exploration, so test metrics may be slightly optimistic. Cross-validation results are reported alongside.
-- **Population.** Japanese specified health check-up participants aged 41-74, 2014-2015. External validity is unknown.
+- **Population.** Japanese specified health check-up participants aged 41-74, 2014-2015, one dataset, no external validation.
 - **Measurement.** NRS is self-reported. Units of numeric inputs are not stated in the codebook (shown units are inferred).
+- **Labels.** The exported metadata marks the clinical meaning of the target labels as still requiring source verification.
+- **Subgroups.** At the shared 0.50 threshold, recall and specificity differ between men and women (Research Lab → Subgroups).
 - **Association, not causation.** Explanations describe the model, not the biology.
-- **Engineering scope.** Single-machine deployment. Load generator and server share the CPU.
+- **Engineering scope.** Reported performance numbers come from one local machine; the public website runs on shared cloud hardware.
 - **Not a medical device.** No diagnosis, screening decision or treatment advice.
 """
         )
+        st.caption("Limitations recorded in models/model_metadata.json: "
+                   + "; ".join(rd.model_metadata().get("limitations", [])) + ".")
     with tabs[4]:
         c = st.columns(3)
         team = [("Zuhra Rahimova", "Machine Learning",

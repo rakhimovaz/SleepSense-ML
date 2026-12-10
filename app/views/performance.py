@@ -1,6 +1,8 @@
 """Performance Lab: real model benchmark + real HTTP stress test with live telemetry."""
 from __future__ import annotations
 
+import json
+import platform
 import time
 
 import numpy as np
@@ -296,14 +298,19 @@ def render() -> None:
                       "Two separate measurements. The model benchmark times the ML pipeline alone. The stress test "
                       "sends real HTTP requests to the local inference API and raises concurrency step by step until "
                       "the service-level objective (SLO) is breached or the tested range ends.")
-    tabs = st.tabs(["⚡ Model inference benchmark", "🔥 End-to-end stress test", "📁 Saved telemetry"])
+    environment_banner()
+    tabs = st.tabs(["Reported results (local)", "Live model benchmark", "Live stress test", "Saved telemetry"])
     with tabs[0]:
-        benchmark_panel()
+        reported_results()
     with tabs[1]:
+        live_notice()
+        benchmark_panel()
+    with tabs[2]:
+        live_notice()
         api_ok = api_panel()
         stress_controls(api_ok)
         stress_live()
-    with tabs[2]:
+    with tabs[3]:
         saved_runs()
     with st.expander("Method notes and threats to validity"):
         st.markdown(
@@ -316,3 +323,81 @@ def render() -> None:
             "- The breaking point is the first level whose P95 latency or error rate breaks the SLO. "
             "A 'recovery' level at concurrency 1 then checks that the service returns to normal.\n"
             "- Use `python -m benchmarks.run_all` for the repeated runs reported in the paper.")
+
+
+# =============================================================================== local vs cloud
+def _paper_dir():
+    return config.RESULTS_DIR / config.PAPER_RUN_ID
+
+
+def _paper_env() -> dict:
+    path = _paper_dir() / "environment.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def environment_banner() -> None:
+    env = _paper_env()
+    if config.DEPLOYMENT == "streamlit-cloud":
+        here = ("Streamlit Community Cloud", "shared, resource-limited container. Live numbers on this page measure that "
+                "host and are NOT comparable with the paper.")
+    else:
+        here = (f"Local machine · {platform.machine()} · Python {platform.python_version()}",
+                "live numbers measure this computer; compare with the paper only on the same hardware.")
+    paper = (f"{env.get('cpu', 'unknown CPU')}, {env.get('logical_cpus', '?')} logical CPUs, "
+             f"{env.get('ram_gb', '?')} GB RAM, Python {env.get('python', '?')}, loopback network")
+    theme.html(f"""<div class="ss-env">
+        <div class="ss-card"><h4><span class="ss-pill">Reported</span>Local benchmark (paper)</h4>
+        <p>Run <code>{config.PAPER_RUN_ID}</code> on {theme.esc(paper)}. These are the numbers in the paper and in
+        docs/ENVIRONMENT.md.</p></div>
+        <div class="ss-card"><h4><span class="ss-pill cyan">Live</span>This page is running on</h4>
+        <p><b>{theme.esc(here[0])}</b>: {theme.esc(here[1])}</p></div></div>""")
+
+
+def live_notice() -> None:
+    if config.DEPLOYMENT == "streamlit-cloud":
+        st.warning("Live run on Streamlit Community Cloud: shared CPU, other apps and network effects influence the "
+                   "numbers, and files saved to results/ are temporary. Use the Reported results tab for the paper.")
+
+
+def reported_results() -> None:
+    d = _paper_dir()
+    try:
+        e1 = pd.read_csv(next(d.glob("E1_benchmark_summary_*.csv")))
+        agg = pd.read_csv(next(d.glob("E2E3_aggregate_*.csv")))
+    except StopIteration:
+        st.error(f"Reported benchmark files missing in results/{config.PAPER_RUN_ID}/")
+        return
+    one = e1[e1["batch_size"] == 1].iloc[0]
+    pred = agg[agg["endpoint"] == "/predict"].sort_values("concurrency")
+    c1 = pred[pred["concurrency"] == 1].iloc[0]
+    breach = pred[pred["p95_ms_mean"] > config.DEFAULT_SLO_P95_MS]
+    k = st.columns(4)
+    with k[0]:
+        theme.kpi("Model latency", f"{one.mean_ms:.2f} ms", f"pipeline only · batch 1 · n = {int(one.n_runs)}")
+    with k[1]:
+        theme.kpi("API latency", f"{c1.mean_ms_mean:.2f} ms", f"/predict mean at concurrency 1 · P95 {c1.p95_ms_mean:.2f} ms")
+    with k[2]:
+        theme.kpi("Peak throughput", f"{pred['throughput_rps_mean'].max():.0f} req/s", "/predict, mean of 5 repeats")
+    with k[3]:
+        first = int(breach["concurrency"].min()) if len(breach) else None
+        theme.kpi("SLO breaking point", f"concurrency {first}" if first else "not reached",
+                  f"P95 > {config.DEFAULT_SLO_P95_MS:.0f} ms · errors {int(pred['errors_total'].sum())}")
+    st.write("")
+    fig = go.Figure()
+    for ep, color in [("/predict", theme.VIOLET), ("/health", theme.CYAN)]:
+        sub = agg[agg["endpoint"] == ep].sort_values("concurrency")
+        fig.add_scatter(x=sub["concurrency"], y=sub["p95_ms_mean"], name=f"{ep} P95", mode="lines+markers",
+                        line=dict(color=color, width=2.6), marker=dict(size=8),
+                        error_y=dict(type="data", array=sub["p95_ms_sd"], color=color, thickness=1.2),
+                        hovertemplate=f"{ep}<br>concurrency %{{x}}<br>P95 %{{y:.1f}} ms<extra></extra>")
+    xs = sorted(agg["concurrency"].unique())
+    fig.add_scatter(x=[xs[0], xs[-1]], y=[config.DEFAULT_SLO_P95_MS] * 2, mode="lines", hoverinfo="skip",
+                    name=f"SLO {config.DEFAULT_SLO_P95_MS:.0f} ms", line=dict(color=theme.AMBER, dash="dot", width=1.6))
+    fig.update_layout(title="Locally measured P95 latency vs concurrency (mean ± SD of 5 repeats)",
+                      xaxis=dict(type="log", title="Concurrent clients", dtick=0.30103), yaxis=dict(type="log", title="P95 latency (ms)"))
+    theme.chart(fig, height=420)
+    st.dataframe(pred.round(2), hide_index=True, use_container_width=True)
+    report = d / f"REPORT_{config.PAPER_RUN_ID}.md"
+    if report.exists():
+        with st.expander("Full benchmark report (markdown, generated by benchmarks/run_all.py)"):
+            st.markdown(report.read_text())
