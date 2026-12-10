@@ -84,7 +84,8 @@ data/research/  exported research results (CSV) + PROVENANCE.md
 benchmarks/   run_all.py: automated benchmark, stress and diagnostic harness
 tests/        pytest suite
 results/      raw telemetry, reports, figures (dev_smoke/ = harness development runs)
-docs/         architecture & request-flow diagrams, data schema, environment, demo guide, AI-use log, paper hand-off
+docs/         architecture & request-flow diagrams, data schema, environment, demo guide, AI-use log, paper hand-off,
+              IEEE IMRaD paper PDFs (SleepSense_IEEE_IMRaD*.pdf)
 ```
 
 ## 9. Known limitations

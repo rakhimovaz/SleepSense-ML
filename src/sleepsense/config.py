@@ -35,4 +35,4 @@ MAX_TIMEOUT_S = 10.0
 DEFAULT_SLO_P95_MS = 250.0
 DEFAULT_SLO_ERROR_RATE = 0.01  # 1 %
 
-GITHUB_URL = os.environ.get("SLEEPSENSE_GITHUB_URL", "https://github.com/<team>/sleepsense")
+GITHUB_URL = os.environ.get("SLEEPSENSE_GITHUB_URL", "https://github.com/rakhimovaz/SleepSense-ML")
