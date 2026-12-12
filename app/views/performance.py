@@ -1,4 +1,4 @@
-"""Performance Lab: real model benchmark + real HTTP stress test with live telemetry."""
+"""Performance panels of the Engineering page (also used by Demo Mode): real model benchmark + real HTTP stress test with live telemetry."""
 from __future__ import annotations
 
 import json
@@ -189,6 +189,7 @@ def _stress_view() -> None:
     if runner.done and not st.session_state.get("stress_saved"):
         runner.save()
         st.session_state["stress_saved"] = True
+        st.rerun()  # redraw the whole page once, so the Start and Stop buttons match the finished state
     rec, lv, mem = runner.records(), runner.summaries(), runner.memory()
     elapsed = time.time() - (runner.started_at or time.time())
     state_icon = {"running": "🟣 running", "stopping": "🟠 stopping", "finished": "🟢 finished",
@@ -294,25 +295,7 @@ def saved_runs() -> None:
     st.download_button("Download this file", df.to_csv(index=False), name, "text/csv")
 
 
-def render() -> None:
-    theme.page_header("Performance Lab", "Measured, not simulated",
-                      "Two separate measurements. The model benchmark times the ML pipeline alone. The stress test "
-                      "sends real HTTP requests to the local inference API and raises concurrency step by step until "
-                      "the service-level objective (SLO) is breached or the tested range ends.")
-    environment_banner()
-    tabs = st.tabs(["Reported results (local)", "Live model benchmark", "Live stress test", "Saved telemetry"])
-    with tabs[0]:
-        reported_results()
-    with tabs[1]:
-        live_notice()
-        benchmark_panel()
-    with tabs[2]:
-        live_notice()
-        api_ok = api_panel()
-        stress_controls(api_ok)
-        stress_live()
-    with tabs[3]:
-        saved_runs()
+def method_notes() -> None:
     with st.expander("Method notes and threats to validity"):
         st.markdown(
             "- Load generator and API run on the same machine over loopback, so the client competes for CPU. "
@@ -365,7 +348,7 @@ def environment_banner() -> None:
 def live_notice() -> None:
     if DEPLOYMENT == "streamlit-cloud":
         st.warning("Live run on Streamlit Community Cloud: shared CPU, other apps and network effects influence the "
-                   "numbers, and files saved to results/ are temporary. Use the Reported results tab for the paper.")
+                   "numbers, and files saved to results/ are temporary. Use Benchmarks → Reported results for the paper.")
 
 
 def reported_results() -> None:

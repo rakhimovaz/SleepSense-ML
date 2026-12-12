@@ -26,6 +26,12 @@
 
 A backup of the pre-redesign application is on branch `backup/pre-redesign-2026-12-10`.
 
+## Website usability redesign (12 December 2026, same tool)
+| Area | What the AI did | Human inputs it relied on |
+|---|---|---|
+| Website | Regrouped the website into five sections; wrote the guided three-step assessment, the plain-language result, the home and About Us pages, the simplified architecture diagram and the style fixes. Model, data, metrics, API and benchmark code were not changed; predictions were compared with the previous version on 64 profiles | Redesign brief and approval by the team |
+| Integration | Placed the redesign on top of the latest `main` as one commit. Commits up to `a149f10` made with the tool carry a `Co-Authored-By: Claude` trailer; this one does not, and this log is the record of AI assistance instead | Team instruction |
+
 ## What the AI did NOT do
 - It did not retrain, tune or modify the ML model. The exported `.joblib` is used byte-for-byte (SHA-256 logged).
 - It did not invent results. Every value shown in the app comes from model files, CSV exports or measured telemetry.

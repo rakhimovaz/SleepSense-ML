@@ -1,4 +1,4 @@
-"""Explainable AI: global and grouped SHAP (exported), stability, coefficients, individual explanation."""
+"""Explainability section of the Research page: global and grouped SHAP (exported), stability, coefficients, individual explanation."""
 from __future__ import annotations
 
 import numpy as np
@@ -36,21 +36,23 @@ def grouped_shap_chart(height: int = 420) -> None:
     theme.chart(fig, height=height)
 
 
-def render() -> None:
-    theme.page_header("Explainable AI", "How the model makes its decisions",
-                      "SHAP values were computed by the ML team with shap.LinearExplainer and exported as mean absolute "
-                      "values. Individual explanations below are computed live from the deployed model.")
-    theme.html("""<div class="ss-card"><h4>What is SHAP, in plain words?</h4><p>
+def render_section() -> None:
+    theme.html("""<div class="ss-card compact"><h4>What is SHAP, in plain words?</h4><p>
         SHAP splits a model's output into one contribution per input, like splitting a restaurant bill fairly among
         friends. Large absolute values mean that input moves the model's score a lot. The direction and size describe
         <b>how this model reacts to the data</b>. They do <b>not</b> show that changing a habit would change someone's sleep:
         these are associations in observational data, not causes.</p></div>""")
-    st.write("")
+    st.caption("SHAP values were computed by the ML team with shap.LinearExplainer and exported as mean absolute values. "
+               "Individual explanations are computed live from the deployed model.")
     tabs = st.tabs(["Grouped importance", "Stability", "Encoded columns", "Model direction", "Individual explanation",
                     "Notebook figures"])
     try:
         with tabs[0]:
             grouped_shap_chart()
+            with st.expander("See the same importance as a picture of the model"):
+                theme.html(f'<div class="ss-viz">{visuals.constellation_svg()}</div>')
+                st.caption("The 13 inputs feed one logistic-regression output. Line width is each input's grouped SHAP "
+                           "importance.")
             st.caption("Exact grouped importance exported by the notebook (step 37): for each of 500 test rows the SHAP "
                        "values of a variable's one-hot columns are summed, then the mean absolute value is taken. "
                        "The top four are Exercise habit, Physical-activity habit, Age and Meals close to bedtime.")

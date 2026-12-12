@@ -17,16 +17,17 @@ research results, and contains an automated benchmark and stress-testing harness
 **Live site:** https://sleepsense.streamlit.app (Streamlit Community Cloud, Python 3.12).
 
 ### Website
-A dark "night sky" interface (starfield, glowing moon, violet/cyan gradients, glass cards, floating pill navigation)
-with seven pages: **Home**, **Sleep Assessment**, **Research Lab**, **Explainable AI**, **Performance Lab**,
-**About & Methodology** and **Professor Demo Mode**. Animations are CSS-only and switch off when the operating system
-asks for reduced motion. The home page's "model constellation" draws the 13 inputs feeding the single
+A dark "night sky" interface (starfield, glowing moon, violet/cyan gradients, glass cards, sticky navigation)
+with five main sections: **Home**, **Sleep Assessment** (three guided steps), **Research** (data, models, evaluation, SHAP,
+methodology, limitations, references), **Engineering** (architecture, API, benchmarks, stress testing, telemetry) and
+**About Us**. **Professor Demo Mode** is linked in the sidebar and the page footer. Animations are CSS-only and switch off when the operating system
+asks for reduced motion. The "model constellation" (Research → Explainability) draws the 13 inputs feeding the single
 logistic-regression output, with line widths taken from the exported grouped SHAP values (there are no hidden layers).
 
 ### ML artifacts in use (final package, `SleepSense_ML_Experiments-4`)
 The model, metadata, input schema, all result CSVs and the notebook figures are synchronised from the ML team's final
 package without retraining; see [data/research/PROVENANCE.md](data/research/PROVENANCE.md). The deployed decision
-threshold is **0.50**. The F1-optimal threshold 0.49 (training CV) is shown in the Research Lab but not used.
+threshold is **0.50**. The F1-optimal threshold 0.49 (training CV) is shown under Research → Model evaluation but not used.
 
 ## 2. Architecture overview
 ![architecture](docs/architecture.svg)
@@ -63,7 +64,7 @@ All commands are run from the repository root with the virtual environment activ
 ```bash
 streamlit run app/main.py
 ```
-Open http://localhost:8501. The Performance Lab has a **Start API** button that launches the HTTP service.
+Open http://localhost:8501. Engineering → API has a **Start API** button that launches the HTTP service.
 To start the service on its own:
 ```bash
 python -m uvicorn sleepsense.api:app --app-dir src --port 8765
@@ -121,13 +122,13 @@ docs/         architecture & request-flow diagrams, data schema, environment, de
 ## 9. Known limitations
 - Modest predictive performance (ROC-AUC ≈ 0.58). Precision is 15% at 58% recall. Not suitable for individual decisions.
 - Scores are uncalibrated (balanced class weights). The decision threshold is fixed at 0.50; the experimental 0.49 is not used.
-- At the shared threshold, recall and specificity differ between men and women (Research Lab → Subgroups).
+- At the shared threshold, recall and specificity differ between men and women (Research → Model evaluation → Subgroups).
 - The exported metadata still marks the target label mapping as unverified (`target_mapping_verified: false`), although notebook step 31 documents it.
 - Population: Japanese check-up participants aged 41-74. The app rejects ages outside the training range.
 - Units of numeric inputs are not stated in the dataset codebook. Shown units are inferred.
 - The SHAP beeswarm and waterfall are shown as the notebook's static figures. Individual explanations in the app use an exact linear decomposition.
 - `dataset_summary.csv` is the only research table transcribed by hand; all others are machine-exported (see `data/research/PROVENANCE.md`).
-- Reported performance numbers come from one local machine (run `paper-20261210-042509-10ad`, Apple M2, loopback). The Performance Lab labels them as local; live runs on Streamlit Community Cloud measure a shared container and are not comparable.
+- Reported performance numbers come from one local machine (run `paper-20261210-042509-10ad`, Apple M2, loopback). Engineering → Benchmarks labels them as local; live runs on Streamlit Community Cloud measure a shared container and are not comparable.
 - Benchmarks: load generator and server share one CPU, and uvicorn uses a single worker.
 - No user accounts or database. Inputs are not stored.
 

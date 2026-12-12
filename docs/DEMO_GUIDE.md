@@ -8,8 +8,8 @@
    streamlit run app/main.py
    ```
 3. Browser → http://localhost:8501 → full screen (F11 / ⌃⌘F). Turn on **Projector mode** in the sidebar.
-4. Performance Lab → *End-to-end stress test* → **Start API** (pre-warm). Run one Demo ramp to warm up, then return.
-5. Open **Professor Demo Mode** at step 1. Keep `results/paper-*/REPORT_*.md` open in another window as backup evidence.
+4. Engineering → *Stress testing* → **Start API** (pre-warm). Run one Demo ramp to warm up, then return.
+5. Open **Professor Demo Mode** (link in the sidebar and the page footer) at step 1. Keep `results/paper-*/REPORT_*.md` open in another window as backup evidence.
 6. Backup: offline copy of the repository plus a screen recording (use only if the live demo fails).
 
 ## Core website demo: 5 minutes (Demo Mode, steps 1-5)
